@@ -1,0 +1,35 @@
+[tool.poetry]
+name = "aitoolkit"
+version = "0.1.0"
+description = "A unified web application for AI-powered, low-code tools."
+authors = ["Sunny Raj mail.sunnyraj94@gmail.com"]
+readme = "README.md"
+packages = [{include = "src"}]
+
+[tool.poetry.dependencies]
+python = ">=3.10,<3.15"
+langchain = "^0.3.0"
+langchain-community = "^0.3.0"
+langchain-groq = "^0.3.7"
+streamlit = "^1.36.0"
+python-dotenv = "1.1.1"
+openai = "^1.35.1"
+google-generativeai = "^0.7.0"
+ollama = "^0.2.1"
+pypdf = "^4.2.0"
+faiss-cpu = "^1.8.0"
+tiktoken = "^0.7.0"
+jupyter = "^1.1.1"
+groq = "^0.30.0"
+sentence-transformers = "^5.0.0"
+langgraph = ">=0.1.12"
+langgraph-supervisor = "^0.0.29"   # 👈 add this
+langchain-openai = "*"
+flask = "^3.0.0"
+sqlalchemy = "^2.0.0"
+pandas = "^2.2.0"
+tabulate = "^0.9.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
