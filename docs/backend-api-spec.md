@@ -186,6 +186,10 @@ All endpoints must be prefixed with `/api/v1`.
 }
 ```
 * **Streaming Protocol:** Server-Sent Events (SSE). The response header must be `text/event-stream`.
+
+> [!IMPORTANT]
+> **Stream Yield Constraint**: The backend SSE stream generator must **never** yield the user's own `user_message` prompt back to the frontend. The frontend already renders user messages locally upon clicking Send. Yielding it again in the stream will result in duplicate user messages appearing on the screen. The backend should only record/save the user message to the database, and only yield agent execution events (`agent_thinking`, `tool_started`, `agent_message`) over the SSE stream.
+
 * **SSE Line Format:**
 ```text
 event: message

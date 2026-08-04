@@ -224,7 +224,7 @@ export const ChatView: React.FC = () => {
 
   return (
     <div 
-      className="flex-1 flex flex-col h-full bg-[#0f111a] relative"
+      className="flex-grow flex flex-col h-full max-h-screen overflow-hidden bg-[#0f111a] relative"
       onDragOver={handleDragOver}
     >
       {/* Top Banner */}

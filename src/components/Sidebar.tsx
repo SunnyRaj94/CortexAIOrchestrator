@@ -153,7 +153,7 @@ export const Sidebar: React.FC = () => {
                           deleteConversation(conv.id);
                         }
                       }}
-                      className="opacity-0 group-hover:opacity-100 text-neutral-500 hover:text-red-400 transition-all duration-150 p-0.5 rounded hover:bg-neutral-700/50"
+                      className="opacity-60 hover:opacity-100 text-neutral-500 hover:text-red-400 transition-all duration-150 p-0.5 rounded hover:bg-neutral-700/50"
                       title="Delete Conversation"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
