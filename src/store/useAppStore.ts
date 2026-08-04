@@ -1,0 +1,163 @@
+import { create } from 'zustand';
+import { Conversation, TelemetryEvent } from '../services/types';
+import { api } from '../services/api';
+
+export type OverlayPanel = 'trace' | 'hitl' | 'inspector' | null;
+
+interface AppState {
+  // --- Conversations State ---
+  conversations: Conversation[];
+  activeConversationId: string | null;
+  isLoadingConversations: boolean;
+
+  // --- Telemetry Events State ---
+  events: TelemetryEvent[];
+  isLoadingEvents: boolean;
+  isStreaming: boolean;
+  selectedEventId: string | null;
+
+  // --- UI Settings & Overlay Panels ---
+  activeOverlayPanel: OverlayPanel;
+
+  // --- Core API Actions ---
+  fetchConversations: () => Promise<void>;
+  createConversation: (title: string) => Promise<Conversation>;
+  deleteConversation: (id: string) => Promise<void>;
+  setActiveConversationId: (id: string | null) => void;
+  loadStaticEvents: (id: string) => Promise<void>;
+  addEvent: (event: TelemetryEvent) => void;
+  setStreaming: (isStreaming: boolean) => void;
+  setSelectedEventId: (eventId: string | null) => void;
+  setActiveOverlayPanel: (panel: OverlayPanel) => void;
+  submitHitlResponse: (hitlId: string, response: any) => Promise<void>;
+}
+
+export const useAppStore = create<AppState>((set) => ({
+  conversations: [],
+  activeConversationId: null,
+  isLoadingConversations: false,
+
+  events: [],
+  isLoadingEvents: false,
+  isStreaming: false,
+  selectedEventId: null,
+
+  activeOverlayPanel: null,
+
+  fetchConversations: async () => {
+    set({ isLoadingConversations: true });
+    try {
+      const conversations = await api.getConversations();
+      set({ conversations, isLoadingConversations: false });
+    } catch (error) {
+      console.error('Error fetching conversations:', error);
+      set({ isLoadingConversations: false });
+    }
+  },
+
+  createConversation: async (title: string) => {
+    const newConv = await api.createConversation(title);
+    set((state) => ({
+      conversations: [newConv, ...state.conversations],
+      activeConversationId: newConv.id,
+      events: [],
+      selectedEventId: null,
+    }));
+    return newConv;
+  },
+
+  deleteConversation: async (id: string) => {
+    await api.deleteConversation(id);
+    set((state) => {
+      const nextConversations = state.conversations.filter((c) => c.id !== id);
+      const wasActive = state.activeConversationId === id;
+      return {
+        conversations: nextConversations,
+        activeConversationId: wasActive ? (nextConversations[0]?.id || null) : state.activeConversationId,
+        events: wasActive ? [] : state.events,
+        selectedEventId: wasActive ? null : state.selectedEventId,
+      };
+    });
+  },
+
+  setActiveConversationId: (id: string | null) => {
+    set({
+      activeConversationId: id,
+      events: [],
+      selectedEventId: null,
+      isStreaming: false,
+    });
+  },
+
+  loadStaticEvents: async (id: string) => {
+    set({ isLoadingEvents: true });
+    try {
+      const events = await api.getConversationEvents(id);
+      set({ events, isLoadingEvents: false });
+    } catch (error) {
+      console.error('Error loading static events:', error);
+      set({ isLoadingEvents: false });
+    }
+  },
+
+  addEvent: (event: TelemetryEvent) => {
+    set((state) => {
+      // Avoid duplicate event insertions (e.g. if SSE and HTTP fetch overlap)
+      const exists = state.events.some((e) => e.event_id === event.event_id);
+      if (exists) {
+        // If event already exists but status updated, update it
+        return {
+          events: state.events.map((e) => (e.event_id === event.event_id ? event : e)),
+        };
+      }
+      return {
+        events: [...state.events, event],
+      };
+    });
+  },
+
+  setStreaming: (isStreaming: boolean) => {
+    set({ isStreaming });
+  },
+
+  setSelectedEventId: (eventId: string | null) => {
+    set({ selectedEventId: eventId });
+  },
+
+  setActiveOverlayPanel: (panel: OverlayPanel) => {
+    set({ activeOverlayPanel: panel });
+  },
+
+  submitHitlResponse: async (hitlId: string, response: any) => {
+    await api.submitHitlResponse(hitlId, response);
+    // Find and update the hitl_request event in the local store state to signify completion
+    set((state) => {
+      const nextEvents = state.events.map((e) => {
+        if (e.event_type === 'hitl_request' && e.payload.hitl_id === hitlId) {
+          return { ...e, status: 'completed' as const };
+        }
+        return e;
+      });
+
+      // Add the hitl_response event to the local store trace
+      const hitlResponseEvent: TelemetryEvent = {
+        event_id: `evt_hitl_res_${Math.random().toString(36).substring(2, 9)}`,
+        session_id: state.events[0]?.session_id || 'ses_unknown',
+        conversation_id: state.activeConversationId || '',
+        run_id: state.events[0]?.run_id || 'run_unknown',
+        timestamp: new Date().toISOString(),
+        event_type: 'hitl_response',
+        status: 'running',
+        payload: {
+          hitl_id: hitlId,
+          response,
+        },
+      };
+
+      return {
+        events: [...nextEvents, hitlResponseEvent],
+      };
+    });
+  },
+}));
+export default useAppStore;
