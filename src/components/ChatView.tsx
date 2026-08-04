@@ -114,6 +114,8 @@ export const ChatView: React.FC = () => {
     );
   }
 
+  const isMockMode = !(window as any).ENV?.API_BASE_URL || (window as any).ENV.API_BASE_URL === 'mock';
+
   const triggerSimulationRun = () => {
     if (isStreaming) return;
     setStreaming(true);
@@ -232,7 +234,7 @@ export const ChatView: React.FC = () => {
           <p className="text-[10px] text-neutral-500 font-mono">ACTIVE CONVERSATION: {activeConversationId}</p>
         </div>
         <div className="flex items-center gap-3">
-          {events.length > 0 && !isStreaming && (
+          {isMockMode && events.length > 0 && !isStreaming && (
             <button
               onClick={triggerSimulationRun}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors shadow-lg shadow-indigo-500/10"
