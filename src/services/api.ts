@@ -3,7 +3,8 @@ import { initialConversations, generateMockEvents } from './mockData';
 
 // Helper to determine if we should use mock services
 const getBaseUrl = (): string => {
-  return window.ENV?.API_BASE_URL || 'mock';
+  const url = window.ENV?.API_BASE_URL || 'mock';
+  return url.endsWith('/') ? url.slice(0, -1) : url;
 };
 
 const isMock = (): boolean => {
