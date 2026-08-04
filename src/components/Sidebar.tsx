@@ -9,7 +9,8 @@ import {
   Cpu, 
   Terminal, 
   GitBranch, 
-  Sparkles 
+  Sparkles,
+  AlertCircle
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -20,7 +21,8 @@ export const Sidebar: React.FC = () => {
     deleteConversation, 
     setActiveConversationId,
     isLoadingConversations,
-    loadStaticEvents
+    loadStaticEvents,
+    apiError
   } = useAppStore();
 
   const [newTitle, setNewTitle] = useState('');
@@ -45,6 +47,8 @@ export const Sidebar: React.FC = () => {
     loadStaticEvents(id);
   };
 
+  const isMockMode = !(window as any).ENV?.API_BASE_URL || (window as any).ENV.API_BASE_URL === 'mock';
+
   // Mock Active Triggers for premium simulator feel
   const mockTriggers = [
     { name: 'Git Commit Hook', status: 'Active', icon: GitBranch, color: 'text-emerald-400 bg-emerald-400/10' },
@@ -66,11 +70,28 @@ export const Sidebar: React.FC = () => {
             <p className="text-[10px] text-neutral-500 font-mono">CONSOLE v1.0.0</p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-mono">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-          MOCK RUNTIME
-        </div>
+        {isMockMode ? (
+          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-mono">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+            MOCK RUNTIME
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-mono">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+            LIVE RUNTIME
+          </div>
+        )}
       </div>
+
+      {apiError && (
+        <div className="mx-3 mt-3 p-3 bg-red-950/20 border border-red-900/30 rounded-lg flex items-start gap-2 text-xs text-red-400 font-sans">
+          <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 animate-bounce" />
+          <div>
+            <div className="font-semibold">Backend Connection Failed</div>
+            <div className="text-[10px] text-red-500/80 mt-0.5 leading-relaxed">{apiError}</div>
+          </div>
+        </div>
+      )}
 
       {/* Conversations Section */}
       <div className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-4">

@@ -26,13 +26,17 @@ export const ChatView: React.FC = () => {
     isStreaming, 
     setStreaming, 
     submitHitlResponse,
-    setSelectedEventId
+    setSelectedEventId,
+    createConversation,
+    loadStaticEvents
   } = useAppStore();
 
   const [inputMessage, setInputMessage] = useState('');
   const [attachedFiles, setAttachedFiles] = useState<{ name: string; size: string }[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [hitlInputs, setHitlInputs] = useState<Record<string, Record<string, any>>>({});
+  const [emptyConvTitle, setEmptyConvTitle] = useState('');
+  const [isCreatingEmpty, setIsCreatingEmpty] = useState(false);
 
   const parentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -52,6 +56,19 @@ export const ChatView: React.FC = () => {
     }
   }, [events, rowVirtualizer]);
 
+  const handleCreateEmpty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emptyConvTitle.trim()) return;
+    try {
+      const newConv = await createConversation(emptyConvTitle.trim());
+      setEmptyConvTitle('');
+      setIsCreatingEmpty(false);
+      loadStaticEvents(newConv.id);
+    } catch (err) {
+      console.error('Failed to create empty workspace conversation:', err);
+    }
+  };
+
   if (!activeConversationId) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center bg-[#0f111a] text-neutral-400 font-sans p-8">
@@ -61,8 +78,37 @@ export const ChatView: React.FC = () => {
           </div>
           <h2 className="text-lg font-bold text-white mb-2">No Workspace Active</h2>
           <p className="text-sm text-neutral-500 mb-6">
-            Select an existing conversation from the sidebar or create a new one to initialize the Agent Execution Console.
+            Select an existing conversation from the sidebar or initialize a new one to begin.
           </p>
+
+          {!isCreatingEmpty ? (
+            <button
+              onClick={() => setIsCreatingEmpty(true)}
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-lg transition-colors shadow-lg shadow-indigo-500/10"
+            >
+              Initialize New Conversation
+            </button>
+          ) : (
+            <form onSubmit={handleCreateEmpty} className="w-full">
+              <input
+                type="text"
+                autoFocus
+                value={emptyConvTitle}
+                onChange={(e) => setEmptyConvTitle(e.target.value)}
+                placeholder="Enter workspace name and press Enter..."
+                className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 transition-all font-sans"
+              />
+              <div className="flex justify-end gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingEmpty(false)}
+                  className="px-3 py-1.5 text-[11px] text-neutral-400 hover:text-neutral-200 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     );

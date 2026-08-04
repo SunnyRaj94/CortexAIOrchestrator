@@ -9,6 +9,7 @@ interface AppState {
   conversations: Conversation[];
   activeConversationId: string | null;
   isLoadingConversations: boolean;
+  apiError: string | null;
 
   // --- Telemetry Events State ---
   events: TelemetryEvent[];
@@ -36,6 +37,7 @@ export const useAppStore = create<AppState>((set) => ({
   conversations: [],
   activeConversationId: null,
   isLoadingConversations: false,
+  apiError: null,
 
   events: [],
   isLoadingEvents: false,
@@ -45,13 +47,16 @@ export const useAppStore = create<AppState>((set) => ({
   activeOverlayPanel: null,
 
   fetchConversations: async () => {
-    set({ isLoadingConversations: true });
+    set({ isLoadingConversations: true, apiError: null });
     try {
       const conversations = await api.getConversations();
-      set({ conversations, isLoadingConversations: false });
+      set({ conversations, isLoadingConversations: false, apiError: null });
     } catch (error) {
       console.error('Error fetching conversations:', error);
-      set({ isLoadingConversations: false });
+      set({ 
+        isLoadingConversations: false, 
+        apiError: error instanceof Error ? error.message : 'Failed to connect to backend server'
+      });
     }
   },
 
