@@ -34,9 +34,10 @@ const App: React.FC = () => {
   // Toggle active overlay panels exclusively
   const showTrace = isTraceOpen && !selectedEventId;
   const showInspector = isInspectorOpen;
+  const isRightPanelOpen = showTrace || showInspector;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0b0c10] text-neutral-300 font-sans">
+    <div className={`grid ${isRightPanelOpen ? 'grid-cols-[280px_1fr_384px]' : 'grid-cols-[280px_1fr]'} h-screen w-screen overflow-hidden bg-[#0b0c10] text-neutral-300 font-sans`}>
       {/* 1. Sidebar - Left Area */}
       <Sidebar />
 

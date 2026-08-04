@@ -18,8 +18,6 @@ export const initialConversations: Conversation[] = [
   },
 ];
 
-// Helper to generate UUIDs
-const uuid = () => Math.random().toString(36).substring(2, 15);
 
 export const generateMockEvents = (
   conversationId: string,
@@ -442,7 +440,7 @@ export const generateMockEvents = (
   // Fallback for custom user created conversations
   return [
     {
-      event_id: 'evt_' + uuid(),
+      event_id: 'evt_' + conversationId + '_0',
       session_id: 'ses_custom',
       conversation_id: conversationId,
       run_id: 'run_custom',

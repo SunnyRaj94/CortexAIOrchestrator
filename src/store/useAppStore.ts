@@ -129,35 +129,50 @@ export const useAppStore = create<AppState>((set) => ({
   },
 
   submitHitlResponse: async (hitlId: string, response: any) => {
-    await api.submitHitlResponse(hitlId, response);
-    // Find and update the hitl_request event in the local store state to signify completion
-    set((state) => {
-      const nextEvents = state.events.map((e) => {
-        if (e.event_type === 'hitl_request' && e.payload.hitl_id === hitlId) {
-          return { ...e, status: 'completed' as const };
-        }
-        return e;
+    try {
+      await api.submitHitlResponse(hitlId, response);
+      // Find and update the hitl_request event in the local store state to signify completion
+      set((state) => {
+        const nextEvents = state.events.map((e) => {
+          if (e.event_type === 'hitl_request' && e.payload.hitl_id === hitlId) {
+            return { ...e, status: 'completed' as const };
+          }
+          return e;
+        });
+
+        // Add the hitl_response event to the local store trace
+        const hitlResponseEvent: TelemetryEvent = {
+          event_id: `evt_hitl_res_${Math.random().toString(36).substring(2, 9)}`,
+          session_id: state.events[0]?.session_id || 'ses_unknown',
+          conversation_id: state.activeConversationId || '',
+          run_id: state.events[0]?.run_id || 'run_unknown',
+          timestamp: new Date().toISOString(),
+          event_type: 'hitl_response',
+          status: 'running',
+          payload: {
+            hitl_id: hitlId,
+            response,
+          },
+        };
+
+        return {
+          events: [...nextEvents, hitlResponseEvent],
+        };
       });
-
-      // Add the hitl_response event to the local store trace
-      const hitlResponseEvent: TelemetryEvent = {
-        event_id: `evt_hitl_res_${Math.random().toString(36).substring(2, 9)}`,
-        session_id: state.events[0]?.session_id || 'ses_unknown',
-        conversation_id: state.activeConversationId || '',
-        run_id: state.events[0]?.run_id || 'run_unknown',
-        timestamp: new Date().toISOString(),
-        event_type: 'hitl_response',
-        status: 'running',
-        payload: {
-          hitl_id: hitlId,
-          response,
-        },
-      };
-
-      return {
-        events: [...nextEvents, hitlResponseEvent],
-      };
-    });
+    } catch (error) {
+      console.error('Error submitting HITL response:', error);
+      // Update the hitl_request event to failed status in local store
+      set((state) => {
+        const nextEvents = state.events.map((e) => {
+          if (e.event_type === 'hitl_request' && e.payload.hitl_id === hitlId) {
+            return { ...e, status: 'failed' as const };
+          }
+          return e;
+        });
+        return { events: nextEvents };
+      });
+      throw error;
+    }
   },
 }));
 export default useAppStore;
