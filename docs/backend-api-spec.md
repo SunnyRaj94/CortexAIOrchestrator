@@ -452,3 +452,75 @@ def submit_hitl(data: HitlResponse):
     # Process or cache human decisions in database/memory queues to resume agent planning execution
     return {"status": "accepted"}
 ```
+
+---
+
+## 6. Model Context Protocol (MCP) Integration
+
+Model Context Protocol (MCP) enables the backend agent to access data and execute tools across external services (like database query runners, local filesystem servers, and GitHub integration wrappers).
+
+### 6.1 Architectural Execution Flow
+The frontend console does **not** communicate with MCP servers directly. Instead, the backend agent runtime encapsulates the connection:
+
+```
++-----------------+           Discovered Tools            +-----------------+
+|  Backend Agent  | <-----------------------------------> |   MCP Server    |
+|   Runtime API   |                                       | (Postgres/Git)  |
++--------+--------+                                       +-----------------+
+         |
+         | Pushes Execution Telemetry (SSE Event Bus)
+         v
++-----------------+
+|  Frontend UI    | (Displays MCP tool logs in Tracer)
++-----------------+
+```
+
+When the backend triggers an MCP tool:
+1. It starts execution and streams a `tool_started` event containing the tool parameters.
+2. Once the MCP server returns the data, the backend streams a `tool_completed` (or `tool_failed`) event.
+3. The UI renders this inside the **Tool call inspector** and the **Tracer timeline**.
+
+### 6.2 Future MCP Observability Endpoints (Phase 3 Extensions)
+To support direct management of backend-connected MCP servers from the frontend interface, the following REST endpoints should be supported by the backend:
+
+#### 1. List Active MCP Connections
+* **Endpoint:** `GET /api/v1/mcp/servers`
+* **Response Payload (`200 OK`):**
+```json
+[
+  {
+    "server_name": "postgres_db_mcp",
+    "status": "connected",
+    "uri": "http://localhost:5001",
+    "tools": [
+      {
+        "name": "postgres_query",
+        "description": "Run select query statements against application DB schema."
+      }
+    ]
+  }
+]
+```
+
+#### 2. Register New MCP Server
+* **Endpoint:** `POST /api/v1/mcp/servers`
+* **Request Payload:**
+```json
+{
+  "server_name": "github_mcp",
+  "command": "npx",
+  "args": ["-y", "@modelcontextprotocol/server-github"],
+  "env": {
+    "GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_xxxxxxxxxxxx"
+  }
+}
+```
+* **Response Payload (`201 Created`):**
+```json
+{
+  "server_name": "github_mcp",
+  "status": "initializing",
+  "message": "GitHub MCP spawned in subprocess successfully."
+}
+```
+
