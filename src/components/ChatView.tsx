@@ -284,6 +284,7 @@ export const ChatView: React.FC = () => {
           >
             {rowVirtualizer.getVirtualItems().map((virtualItem) => {
               const evt = events[virtualItem.index];
+              if (!evt) return null;
               const isUser = evt.event_type === 'user_message';
               const isAgent = evt.event_type === 'agent_message';
               const isThinking = evt.event_type === 'agent_thinking';
