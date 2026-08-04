@@ -1,0 +1,176 @@
+import React, { useState } from 'react';
+import { useAppStore } from '../store/useAppStore';
+import { 
+  MessageSquare, 
+  Trash2, 
+  Plus, 
+  Radio, 
+  Zap, 
+  Cpu, 
+  Terminal, 
+  GitBranch, 
+  Sparkles 
+} from 'lucide-react';
+
+export const Sidebar: React.FC = () => {
+  const { 
+    conversations, 
+    activeConversationId, 
+    createConversation, 
+    deleteConversation, 
+    setActiveConversationId,
+    isLoadingConversations,
+    loadStaticEvents
+  } = useAppStore();
+
+  const [newTitle, setNewTitle] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    try {
+      const newConv = await createConversation(newTitle.trim());
+      setNewTitle('');
+      setIsCreating(false);
+      // Load events for the newly created conversation
+      loadStaticEvents(newConv.id);
+    } catch (err) {
+      console.error('Failed to create conversation:', err);
+    }
+  };
+
+  const handleSelect = (id: string) => {
+    setActiveConversationId(id);
+    loadStaticEvents(id);
+  };
+
+  // Mock Active Triggers for premium simulator feel
+  const mockTriggers = [
+    { name: 'Git Commit Hook', status: 'Active', icon: GitBranch, color: 'text-emerald-400 bg-emerald-400/10' },
+    { name: 'SSE Event Stream', status: 'Listening', icon: Radio, color: 'text-blue-400 bg-blue-400/10' },
+    { name: 'Webhook Port 8080', status: 'Active', icon: Zap, color: 'text-amber-400 bg-amber-400/10' },
+    { name: 'Auto-Runner Agent', status: 'Idle', icon: Cpu, color: 'text-neutral-400 bg-neutral-400/10' },
+  ];
+
+  return (
+    <aside className="w-80 flex flex-col h-full bg-[#0b0c10] border-r border-[#1f2937] text-neutral-300 font-sans select-none">
+      {/* Brand Header */}
+      <div className="p-4 border-b border-[#1f2937] flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="bg-gradient-to-tr from-purple-600 to-indigo-600 p-1.5 rounded-lg text-white shadow-lg shadow-indigo-500/20">
+            <Sparkles className="w-5 h-5 animate-pulse" />
+          </div>
+          <div>
+            <h1 className="font-bold text-white tracking-wide text-sm">Agent Studio</h1>
+            <p className="text-[10px] text-neutral-500 font-mono">CONSOLE v1.0.0</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-mono">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+          MOCK RUNTIME
+        </div>
+      </div>
+
+      {/* Conversations Section */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-4">
+        <div>
+          <div className="flex items-center justify-between px-2 mb-2 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+            <span>Conversations</span>
+            <button 
+              onClick={() => setIsCreating(!isCreating)}
+              className="text-neutral-400 hover:text-white transition-colors"
+              title="New Conversation"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+
+          {isCreating && (
+            <form onSubmit={handleCreate} className="mb-3 px-2">
+              <input
+                type="text"
+                autoFocus
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Conversation title..."
+                className="w-full bg-[#1a1c23] border border-[#374151] rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500 transition-all font-sans placeholder-neutral-600"
+              />
+            </form>
+          )}
+
+          {isLoadingConversations ? (
+            <div className="p-4 text-center text-xs text-neutral-500 font-mono animate-pulse">
+              Loading workspaces...
+            </div>
+          ) : conversations.length === 0 ? (
+            <div className="p-4 text-center text-xs text-neutral-500 border border-dashed border-[#1f2937] rounded-lg">
+              No conversations found. Create one to begin.
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {conversations.map((conv) => {
+                const isActive = activeConversationId === conv.id;
+                return (
+                  <div
+                    key={conv.id}
+                    onClick={() => handleSelect(conv.id)}
+                    className={`group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-all duration-150 ${
+                      isActive 
+                        ? 'bg-indigo-600/15 border border-indigo-500/30 text-white font-medium shadow-inner' 
+                        : 'border border-transparent hover:bg-neutral-800/40 text-neutral-400 hover:text-neutral-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 overflow-hidden">
+                      <MessageSquare className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-indigo-400' : 'text-neutral-500'}`} />
+                      <span className="text-xs truncate">{conv.title}</span>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (confirm('Delete this conversation?')) {
+                          deleteConversation(conv.id);
+                        }
+                      }}
+                      className="opacity-0 group-hover:opacity-100 text-neutral-500 hover:text-red-400 transition-all duration-150 p-0.5 rounded hover:bg-neutral-700/50"
+                      title="Delete Conversation"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* System & Active Triggers Section */}
+        <div className="mt-auto">
+          <div className="px-2 mb-2 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider flex items-center gap-1">
+            <Terminal className="w-3 h-3 text-indigo-400" />
+            <span>Active Triggers</span>
+          </div>
+          <div className="space-y-2">
+            {mockTriggers.map((trigger) => {
+              const Icon = trigger.icon;
+              return (
+                <div 
+                  key={trigger.name} 
+                  className="flex items-center justify-between p-2 rounded-lg bg-[#111318]/50 border border-[#1f2937] text-xs"
+                >
+                  <div className="flex items-center gap-2 overflow-hidden">
+                    <Icon className="w-3.5 h-3.5 text-neutral-500 flex-shrink-0" />
+                    <span className="text-neutral-400 truncate">{trigger.name}</span>
+                  </div>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${trigger.color}`}>
+                    {trigger.status}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+};
