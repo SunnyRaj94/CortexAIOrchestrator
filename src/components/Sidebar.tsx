@@ -142,7 +142,7 @@ export const Sidebar: React.FC = () => {
                         : 'border border-transparent hover:bg-neutral-800/40 text-neutral-400 hover:text-neutral-200'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 overflow-hidden">
+                    <div className="flex items-center gap-2.5 overflow-hidden flex-grow min-w-0 pr-2">
                       <MessageSquare className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-indigo-400' : 'text-neutral-500'}`} />
                       <span className="text-xs truncate">{conv.title}</span>
                     </div>
@@ -153,7 +153,7 @@ export const Sidebar: React.FC = () => {
                           deleteConversation(conv.id);
                         }
                       }}
-                      className="opacity-60 hover:opacity-100 text-neutral-500 hover:text-red-400 transition-all duration-150 p-0.5 rounded hover:bg-neutral-700/50"
+                      className="text-neutral-400 hover:text-red-400 transition-all duration-150 p-1 rounded hover:bg-neutral-800/80 flex-shrink-0"
                       title="Delete Conversation"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
