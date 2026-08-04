@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { api } from '../services/api';
 import { TelemetryEvent } from '../services/types';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { 
   Send, 
   Paperclip, 
@@ -33,13 +34,23 @@ export const ChatView: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [hitlInputs, setHitlInputs] = useState<Record<string, Record<string, any>>>({});
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const parentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Virtualizer setup for rendering large numbers of telemetry event logs smoothly
+  const rowVirtualizer = useVirtualizer({
+    count: events.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 90, // reasonable default estimated item height in px
+    overscan: 5,
+  });
 
   // Auto-scroll to bottom of chat when new events arrive
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [events]);
+    if (events.length > 0) {
+      rowVirtualizer.scrollToIndex(events.length - 1, { align: 'end', behavior: 'smooth' });
+    }
+  }, [events, rowVirtualizer]);
 
   if (!activeConversationId) {
     return (
@@ -57,11 +68,9 @@ export const ChatView: React.FC = () => {
     );
   }
 
-  // Handle stream run
   const triggerSimulationRun = () => {
     if (isStreaming) return;
     setStreaming(true);
-    // Start streaming events. This registers events step by step to simulate runtime latency
     api.streamConversationEvents(
       activeConversationId,
       (evt) => {
@@ -77,7 +86,6 @@ export const ChatView: React.FC = () => {
     e.preventDefault();
     if (!inputMessage.trim() && attachedFiles.length === 0) return;
 
-    // 1. Add User Message Event
     const userEvent: TelemetryEvent = {
       event_id: `evt_user_${Math.random().toString(36).substring(2, 9)}`,
       session_id: 'ses_interactive',
@@ -95,13 +103,11 @@ export const ChatView: React.FC = () => {
     setInputMessage('');
     setAttachedFiles([]);
 
-    // 2. Trigger Mock Response Stream after a tiny delay
     setTimeout(() => {
       triggerSimulationRun();
     }, 600);
   };
 
-  // Drag and Drop simulation handlers
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(true);
@@ -137,7 +143,6 @@ export const ChatView: React.FC = () => {
     setAttachedFiles(prev => prev.filter((_, i) => i !== idx));
   };
 
-  // HITL Submission handlers
   const handleHitlChange = (hitlId: string, field: string, value: any) => {
     setHitlInputs(prev => ({
       ...prev,
@@ -150,7 +155,6 @@ export const ChatView: React.FC = () => {
 
   const handleHitlSubmit = async (hitlId: string, schema: any) => {
     const values = hitlInputs[hitlId] || {};
-    // Populate defaults from schema if fields are not explicitly set
     const finalResponse: Record<string, any> = {};
     if (schema?.properties) {
       Object.keys(schema.properties).forEach(key => {
@@ -162,7 +166,6 @@ export const ChatView: React.FC = () => {
 
     try {
       await submitHitlResponse(hitlId, finalResponse);
-      // Trigger simulation run to continue progress after human response
       setTimeout(() => {
         triggerSimulationRun();
       }, 500);
@@ -176,7 +179,7 @@ export const ChatView: React.FC = () => {
       className="flex-1 flex flex-col h-full bg-[#0f111a] relative"
       onDragOver={handleDragOver}
     >
-      {/* Top Banner / Status bar */}
+      {/* Top Banner */}
       <div className="h-14 border-b border-[#1f2937] flex items-center justify-between px-6 bg-[#0b0c10]/80 backdrop-blur z-10">
         <div>
           <h2 className="text-sm font-semibold text-white">Execution Sandbox</h2>
@@ -214,8 +217,11 @@ export const ChatView: React.FC = () => {
         </div>
       )}
 
-      {/* Message List Area */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      {/* Scrollable Container with useVirtualizer */}
+      <div 
+        ref={parentRef}
+        className="flex-1 overflow-y-auto p-6 scroll-smooth"
+      >
         {events.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center text-neutral-500 py-20">
             <Cpu className="w-12 h-12 text-neutral-600 mb-3" />
@@ -223,229 +229,229 @@ export const ChatView: React.FC = () => {
             <p className="text-xs text-neutral-600 mt-1">Type a prompt below or click "Simulate Run" to populate telemetry events.</p>
           </div>
         ) : (
-          events.map((evt) => {
-            const isUser = evt.event_type === 'user_message';
-            const isAgent = evt.event_type === 'agent_message';
-            const isThinking = evt.event_type === 'agent_thinking';
-            const isHitl = evt.event_type === 'hitl_request';
-            
-            // Inline logs check: We can display tool starts and completions inline for realistic context
-            const isTool = ['tool_started', 'tool_completed', 'tool_failed'].includes(evt.event_type);
-
-            if (isUser) {
-              return (
-                <div key={evt.event_id} className="flex gap-4 max-w-3xl mr-auto w-full group">
-                  <div className="w-8 h-8 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-300 flex-shrink-0">
-                    <User className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-neutral-300">User</span>
-                      <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
-                    </div>
-                    <div className="text-sm text-neutral-300 bg-neutral-800/40 border border-neutral-800/80 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap">
-                      {evt.payload?.content}
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            if (isAgent) {
-              return (
-                <div key={evt.event_id} className="flex gap-4 max-w-3xl mr-auto w-full">
-                  <div className="w-8 h-8 rounded-full bg-indigo-950 border border-indigo-800 flex items-center justify-center text-indigo-400 flex-shrink-0">
-                    <Cpu className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-indigo-400">Agent</span>
-                      <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
-                    </div>
-                    <div className="text-sm text-neutral-200 bg-indigo-950/20 border border-indigo-900/40 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap prose prose-invert max-w-none">
-                      {evt.payload?.content}
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            if (isThinking) {
-              return (
-                <div key={evt.event_id} className="flex gap-4 max-w-3xl mr-auto w-full animate-fade-in">
-                  <div className="w-8 h-8 rounded-full bg-[#111318] border border-neutral-800 flex items-center justify-center text-purple-400 flex-shrink-0">
-                    <Cpu className="w-4 h-4 animate-pulse" />
-                  </div>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-purple-400">Agent Thinking</span>
-                      <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
-                    </div>
-                    <div className="text-xs text-neutral-400 bg-neutral-900/30 border border-neutral-800/50 rounded-xl px-4 py-2.5 font-mono italic">
-                      {evt.payload?.text}
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            if (isHitl) {
-              const payload = evt.payload;
-              const hitlId = payload?.hitl_id;
-              const isPending = evt.status === 'waiting_hitl';
+          <div 
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualItem) => {
+              const evt = events[virtualItem.index];
+              const isUser = evt.event_type === 'user_message';
+              const isAgent = evt.event_type === 'agent_message';
+              const isThinking = evt.event_type === 'agent_thinking';
+              const isHitl = evt.event_type === 'hitl_request';
+              const isTool = ['tool_started', 'tool_completed', 'tool_failed'].includes(evt.event_type);
 
               return (
-                <div key={evt.event_id} className="flex gap-4 max-w-3xl mr-auto w-full">
-                  <div className="w-8 h-8 rounded-full bg-amber-950 border border-amber-800 flex items-center justify-center text-amber-400 flex-shrink-0">
-                    <AlertCircle className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-amber-400">Human-In-The-Loop Verification</span>
-                      <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
-                    </div>
-                    <div className="bg-amber-950/10 border border-amber-900/35 rounded-2xl p-5 space-y-4">
-                      <div>
-                        <h4 className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-1 font-mono">Intercept Prompt</h4>
-                        <p className="text-sm text-neutral-200">{payload?.prompt}</p>
+                <div
+                  key={virtualItem.key}
+                  ref={rowVirtualizer.measureElement}
+                  data-index={virtualItem.index}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualItem.start}px)`,
+                    paddingBottom: '24px', // acts as the spacing margin-bottom
+                  }}
+                >
+                  {isUser && (
+                    <div className="flex gap-4 max-w-3xl mr-auto w-full group">
+                      <div className="w-8 h-8 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-300 flex-shrink-0">
+                        <User className="w-4 h-4" />
                       </div>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-neutral-300">User</span>
+                          <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <div className="text-sm text-neutral-300 bg-neutral-800/40 border border-neutral-800/80 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap">
+                          {evt.payload?.content}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
-                      {isPending ? (
-                        <div className="space-y-4 border-t border-amber-900/25 pt-4">
-                          {payload.options_schema?.properties ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              {Object.entries(payload.options_schema.properties).map(([key, propVal]: [string, any]) => {
-                                const val = hitlInputs[hitlId]?.[key] !== undefined ? hitlInputs[hitlId][key] : (propVal.default ?? '');
-                                return (
-                                  <div key={key} className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-neutral-400 flex items-center gap-1">
-                                      {key} {payload.options_schema.required?.includes(key) && <span className="text-red-400 text-[10px]">*</span>}
-                                    </label>
-                                    {propVal.enum ? (
-                                      <select
-                                        value={val}
-                                        onChange={(e) => handleHitlChange(hitlId, key, e.target.value)}
-                                        className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
-                                      >
-                                        {propVal.enum.map((opt: string) => (
-                                          <option key={opt} value={opt}>{opt}</option>
-                                        ))}
-                                      </select>
-                                    ) : propVal.type === 'number' ? (
-                                      <input
-                                        type="number"
-                                        value={val}
-                                        onChange={(e) => handleHitlChange(hitlId, key, Number(e.target.value))}
-                                        className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
-                                      />
-                                    ) : (
-                                      <input
-                                        type="text"
-                                        value={val}
-                                        onChange={(e) => handleHitlChange(hitlId, key, e.target.value)}
-                                        className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
-                                      />
-                                    )}
-                                    {propVal.description && (
-                                      <p className="text-[10px] text-neutral-500">{propVal.description}</p>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                  {isAgent && (
+                    <div className="flex gap-4 max-w-3xl mr-auto w-full">
+                      <div className="w-8 h-8 rounded-full bg-indigo-950 border border-indigo-800 flex items-center justify-center text-indigo-400 flex-shrink-0">
+                        <Cpu className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-indigo-400">Agent</span>
+                          <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <div className="text-sm text-neutral-200 bg-indigo-950/20 border border-indigo-900/40 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap prose prose-invert max-w-none">
+                          {evt.payload?.content}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {isThinking && (
+                    <div className="flex gap-4 max-w-3xl mr-auto w-full">
+                      <div className="w-8 h-8 rounded-full bg-[#111318] border border-neutral-800 flex items-center justify-center text-purple-400 flex-shrink-0">
+                        <Cpu className="w-4 h-4 animate-pulse" />
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-purple-400">Agent Thinking</span>
+                          <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <div className="text-xs text-neutral-400 bg-neutral-900/30 border border-neutral-800/50 rounded-xl px-4 py-2.5 font-mono italic">
+                          {evt.payload?.text}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {isHitl && (
+                    <div className="flex gap-4 max-w-3xl mr-auto w-full">
+                      <div className="w-8 h-8 rounded-full bg-amber-950 border border-amber-800 flex items-center justify-center text-amber-400 flex-shrink-0">
+                        <AlertCircle className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-amber-400">Human-In-The-Loop Verification</span>
+                          <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <div className="bg-amber-950/10 border border-amber-900/35 rounded-2xl p-5 space-y-4">
+                          <div>
+                            <h4 className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-1 font-mono">Intercept Prompt</h4>
+                            <p className="text-sm text-neutral-200">{evt.payload?.prompt}</p>
+                          </div>
+
+                          {evt.status === 'waiting_hitl' ? (
+                            <div className="space-y-4 border-t border-amber-900/25 pt-4">
+                              {evt.payload.options_schema?.properties ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  {Object.entries(evt.payload.options_schema.properties).map(([key, propVal]: [string, any]) => {
+                                    const val = hitlInputs[evt.payload.hitl_id]?.[key] !== undefined ? hitlInputs[evt.payload.hitl_id][key] : (propVal.default ?? '');
+                                    return (
+                                      <div key={key} className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-neutral-400 flex items-center gap-1">
+                                          {key} {evt.payload.options_schema.required?.includes(key) && <span className="text-red-400 text-[10px]">*</span>}
+                                        </label>
+                                        {propVal.enum ? (
+                                          <select
+                                            value={val}
+                                            onChange={(e) => handleHitlChange(evt.payload.hitl_id, key, e.target.value)}
+                                            className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                                          >
+                                            {propVal.enum.map((opt: string) => (
+                                              <option key={opt} value={opt}>{opt}</option>
+                                            ))}
+                                          </select>
+                                        ) : propVal.type === 'number' ? (
+                                          <input
+                                            type="number"
+                                            value={val}
+                                            onChange={(e) => handleHitlChange(evt.payload.hitl_id, key, Number(e.target.value))}
+                                            className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                                          />
+                                        ) : (
+                                          <input
+                                            type="text"
+                                            value={val}
+                                            onChange={(e) => handleHitlChange(evt.payload.hitl_id, key, e.target.value)}
+                                            className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                                          />
+                                        )}
+                                        {propVal.description && (
+                                          <p className="text-[10px] text-neutral-500">{propVal.description}</p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  <label className="text-xs font-semibold text-neutral-400">Response Message</label>
+                                  <textarea
+                                    value={hitlInputs[evt.payload.hitl_id]?.response || ''}
+                                    onChange={(e) => handleHitlChange(evt.payload.hitl_id, 'response', e.target.value)}
+                                    placeholder="Type approval decision..."
+                                    rows={2}
+                                    className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                                  />
+                                </div>
+                              )}
+
+                              <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                  onClick={() => handleHitlSubmit(evt.payload.hitl_id, evt.payload.options_schema)}
+                                  className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs transition-colors flex items-center gap-1.5 shadow-lg shadow-amber-500/10"
+                                >
+                                  <CheckCircle className="w-3.5 h-3.5" />
+                                  Submit Decision
+                                </button>
+                              </div>
                             </div>
                           ) : (
-                            <div className="space-y-1.5">
-                              <label className="text-xs font-semibold text-neutral-400">Response Message</label>
-                              <textarea
-                                value={hitlInputs[hitlId]?.response || ''}
-                                onChange={(e) => handleHitlChange(hitlId, 'response', e.target.value)}
-                                placeholder="Type approval decision..."
-                                rows={2}
-                                className="w-full bg-[#111318] border border-[#374151] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
-                              />
+                            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
+                              <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                              <span>Verification response successfully submitted to backend agent pipeline.</span>
                             </div>
                           )}
-
-                          <div className="flex justify-end gap-2 pt-2">
-                            <button
-                              onClick={() => handleHitlSubmit(hitlId, payload.options_schema)}
-                              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs transition-colors flex items-center gap-1.5 shadow-lg shadow-amber-500/10"
-                            >
-                              <CheckCircle className="w-3.5 h-3.5" />
-                              Submit Decision
-                            </button>
-                          </div>
                         </div>
-                      ) : (
-                        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
-                          <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                          <span>Verification response successfully submitted to backend agent pipeline.</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            if (isTool) {
-              const isStart = evt.event_type === 'tool_started';
-              const isFailed = evt.event_type === 'tool_failed';
-              const name = evt.payload?.tool_name;
-              
-              return (
-                <div 
-                  key={evt.event_id} 
-                  onClick={() => setSelectedEventId(evt.event_id)}
-                  className="flex gap-4 max-w-3xl mr-auto w-full cursor-pointer hover:bg-neutral-800/10 p-1.5 rounded-lg transition-colors group"
-                >
-                  <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-500 flex-shrink-0">
-                    <Terminal className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-xs font-semibold ${isFailed ? 'text-red-400' : 'text-neutral-400'}`}>
-                          Tool {isStart ? 'Started' : isFailed ? 'Failed' : 'Completed'}: <span className="font-mono text-neutral-300 font-bold">{name}</span>
-                        </span>
-                        <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                       </div>
-                      <span className="text-[10px] text-indigo-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
-                        Inspect event &rarr;
-                      </span>
                     </div>
-                    <div className="text-[11px] text-neutral-500 font-mono bg-neutral-950/20 border border-neutral-900/40 rounded-lg px-3 py-1.5 flex justify-between items-center">
-                      <span className="truncate max-w-[80%]">
-                        Input: {JSON.stringify(evt.payload?.input)}
-                      </span>
-                      {evt.payload?.duration_ms && (
-                        <span className="flex items-center gap-1 text-[10px] text-neutral-600">
-                          <Clock className="w-3 h-3" />
-                          {evt.payload.duration_ms}ms
-                        </span>
-                      )}
+                  )}
+
+                  {isTool && (
+                    <div 
+                      onClick={() => setSelectedEventId(evt.event_id)}
+                      className="flex gap-4 max-w-3xl mr-auto w-full cursor-pointer hover:bg-neutral-800/10 p-1.5 rounded-lg transition-colors group"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-500 flex-shrink-0">
+                        <Terminal className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className={`text-xs font-semibold ${evt.event_type === 'tool_failed' ? 'text-red-400' : 'text-neutral-400'}`}>
+                              Tool {evt.event_type === 'tool_started' ? 'Started' : evt.event_type === 'tool_failed' ? 'Failed' : 'Completed'}: <span className="font-mono text-neutral-300 font-bold">{evt.payload?.tool_name}</span>
+                            </span>
+                            <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                          </div>
+                          <span className="text-[10px] text-indigo-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+                            Inspect event &rarr;
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-neutral-500 font-mono bg-neutral-950/20 border border-neutral-900/40 rounded-lg px-3 py-1.5 flex justify-between items-center">
+                          <span className="truncate max-w-[80%]">
+                            Input: {JSON.stringify(evt.payload?.input)}
+                          </span>
+                          {evt.payload?.duration_ms && (
+                            <span className="flex items-center gap-1 text-[10px] text-neutral-600 font-mono">
+                              <Clock className="w-3 h-3" />
+                              {evt.payload.duration_ms}ms
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               );
-            }
-
-            return null;
-          })
+            })}
+          </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Input Form Box Area */}
       <div className="p-4 border-t border-[#1f2937] bg-[#0b0c10]/80 backdrop-blur z-10">
         <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto space-y-3">
-          {/* File attachment preview list */}
           {attachedFiles.length > 0 && (
             <div className="flex flex-wrap gap-2 pb-2">
               {attachedFiles.map((file, idx) => (
                 <div 
                   key={idx} 
-                  className="flex items-center gap-2 bg-indigo-600/10 border border-indigo-500/20 rounded-full pl-3 pr-1.5 py-1 text-xs text-indigo-300 animate-fade-in"
+                  className="flex items-center gap-2 bg-indigo-600/10 border border-indigo-500/20 rounded-full pl-3 pr-1.5 py-1 text-xs text-indigo-300"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span className="font-medium max-w-[150px] truncate">{file.name}</span>
