@@ -27,9 +27,13 @@ const App: React.FC = () => {
     }
   }, [activeConversationId, loadStaticEvents]);
 
-  // Determine if inspector should be visible
+  // Determine if panels are active
   const isInspectorOpen = activeOverlayPanel === 'inspector' || selectedEventId !== null;
   const isTraceOpen = activeOverlayPanel === 'trace';
+
+  // Toggle active overlay panels exclusively
+  const showTrace = isTraceOpen && !selectedEventId;
+  const showInspector = isInspectorOpen;
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#0b0c10] text-neutral-300 font-sans">
@@ -41,24 +45,17 @@ const App: React.FC = () => {
         <ChatView />
       </main>
 
-      {/* 3. Trace Viewer - Right Area */}
-      {isTraceOpen && (
+      {/* 3. Exclusive Right Drawer Panel */}
+      {(showTrace || showInspector) && (
         <div className="h-full flex-shrink-0 animate-fade-in border-l border-[#1f2937]">
-          <TraceViewer />
-        </div>
-      )}
-
-      {/* 4. Sidebar toggle and Inspector Panel - Right Area */}
-      {isInspectorOpen && (
-        <div className="h-full flex-shrink-0 animate-fade-in border-l border-[#1f2937]">
-          <InspectorPanel />
+          {showInspector ? <InspectorPanel /> : <TraceViewer />}
         </div>
       )}
 
       {/* Quick panel overlay trigger buttons */}
       {activeConversationId && (
         <div className="absolute right-4 bottom-20 flex flex-col gap-2 z-40">
-          {!isInspectorOpen && (
+          {!showInspector && (
             <button
               onClick={() => {
                 setActiveOverlayPanel('inspector');
@@ -69,7 +66,7 @@ const App: React.FC = () => {
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-panel-right"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
             </button>
           )}
-          {!isTraceOpen && (
+          {!showTrace && (
             <button
               onClick={() => {
                 setActiveOverlayPanel('trace');
@@ -87,4 +84,5 @@ const App: React.FC = () => {
 };
 
 export default App;
+
 
