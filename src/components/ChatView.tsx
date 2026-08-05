@@ -16,6 +16,7 @@ import {
   X,
   UploadCloud,
   CheckCircle,
+  CheckCircle2,
   Play
 } from 'lucide-react';
 
@@ -342,7 +343,9 @@ export const ChatView: React.FC = () => {
               const isTool = ['tool_started', 'tool_completed', 'tool_failed'].includes(evt.event_type);
               const isSystem = evt.event_type === 'system_message';
               const isClear = evt.event_type === 'clear_conversation';
-              const isKnown = isUser || isAgent || isThinking || isHitl || isTool || isSystem || isClear;
+              const isFinished = evt.event_type === 'agent_finished';
+              const isStarted = evt.event_type === 'agent_started';
+              const isKnown = isUser || isAgent || isThinking || isHitl || isTool || isSystem || isClear || isFinished || isStarted;
 
               return (
                 <div
@@ -557,6 +560,28 @@ export const ChatView: React.FC = () => {
                       <div className="flex-1 h-px bg-neutral-800" />
                       <span className="text-[10px] text-neutral-500 font-mono uppercase tracking-wider px-2">Conversation Cleared</span>
                       <div className="flex-1 h-px bg-neutral-800" />
+                    </div>
+                  )}
+
+                  {isStarted && (
+                    <div className="flex items-center gap-3 my-2">
+                      <div className="flex-1 h-px bg-indigo-950/60" />
+                      <span className="text-[10px] text-indigo-400 font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping" />
+                        Agent Run Started
+                      </span>
+                      <div className="flex-1 h-px bg-indigo-950/60" />
+                    </div>
+                  )}
+
+                  {isFinished && (
+                    <div className="flex items-center gap-3 my-2">
+                      <div className="flex-1 h-px bg-emerald-950/60" />
+                      <span className="text-[10px] text-emerald-400 font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                        Agent Execution Finished
+                      </span>
+                      <div className="flex-1 h-px bg-emerald-950/60" />
                     </div>
                   )}
 
