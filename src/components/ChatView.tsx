@@ -62,12 +62,12 @@ export const ChatView: React.FC = () => {
     }
   }, [events, rowVirtualizer]);
 
-  // In mock mode: load static events whenever the active conversation changes
+  // Load static event history whenever the active conversation changes
   useEffect(() => {
-    if (activeConversationId && isMockMode) {
+    if (activeConversationId) {
       loadStaticEvents(activeConversationId);
     }
-  }, [activeConversationId, isMockMode]);
+  }, [activeConversationId, loadStaticEvents]);
 
   // Persistent SSE stream opened once per conversation (real backend mode)
   useEffect(() => {

@@ -334,21 +334,42 @@ export const api = {
       const url = `${getBaseUrl()}/api/v1/conversations/${conversationId}/stream?${params.toString()}`;
       const eventSource = new EventSource(url);
 
-      eventSource.onmessage = (event) => {
+      const handleRawData = (dataStr: string) => {
         try {
-          const parsed = JSON.parse(event.data);
+          const parsed = JSON.parse(dataStr);
           onEvent(parsed);
           if (parsed.event_type === 'agent_finished') {
             eventSource.close();
             if (onComplete) onComplete();
           }
         } catch (e) {
-          console.error('Failed to parse SSE event:', e);
+          console.error('Failed to parse SSE event:', e, dataStr);
         }
       };
 
+      eventSource.onmessage = (event) => handleRawData(event.data);
+
+      const knownEvents = [
+        'agent_started',
+        'user_message',
+        'agent_message',
+        'agent_thinking',
+        'tool_started',
+        'tool_completed',
+        'tool_failed',
+        'hitl_request',
+        'hitl_response',
+        'agent_finished',
+        'exception',
+      ];
+      knownEvents.forEach((evtType) => {
+        eventSource.addEventListener(evtType, (event: MessageEvent) => {
+          handleRawData(event.data);
+        });
+      });
+
       eventSource.onerror = (err) => {
-        console.error('SSE Error:', err);
+        console.error('SSE Connection Error:', err);
         eventSource.close();
         if (onComplete) onComplete();
       };
