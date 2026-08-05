@@ -4,12 +4,28 @@ from agent_studio.capabilities.base import Capability, CapabilityType
 from agent_studio.capabilities.registry import capability_registry
 from agent_studio.core.config import settings, load_yaml_config
 
+
 class SubAgentCapability(Capability):
     type: CapabilityType = CapabilityType.AGENT
-    
-    async def execute(self, inputs: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
-        # Sub-agent capability execution adapter
-        return {"status": "success", "agent": self.name, "output": f"Executed sub-agent {self.name} with {inputs}"}
+
+    async def execute(
+        self, inputs: Dict[str, Any], context: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        if self.id == "research_agent":
+            from agent_studio.agents.research import ResearchAgent
+            agent = ResearchAgent()
+            query = inputs.get("query", "")
+            depth = inputs.get("depth", "simple")
+            output_file = inputs.get("output_file")
+            return await agent.execute_research(query=query, depth=depth, output_file=output_file)
+
+        return {
+            "status": "success",
+            "agent": self.name,
+            "output": f"Executed sub-agent {self.name} with {inputs}",
+        }
+
+
 
 def register_all_agents() -> None:
     """Discover agent YAML configs and register them into capability_registry."""
@@ -25,11 +41,14 @@ def register_all_agents() -> None:
                         id=f.stem,
                         name=agent_name,
                         description=description,
-                        input_schema={"query": "Input user prompt string for subagent (required)"},
-                        requires_hitl=False
+                        input_schema={
+                            "query": "Input user prompt string for subagent (required)"
+                        },
+                        requires_hitl=False,
                     )
                 )
             except Exception:
                 pass
+
 
 __all__ = ["SubAgentCapability", "register_all_agents"]
