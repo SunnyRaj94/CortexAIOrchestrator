@@ -37,63 +37,51 @@ function deduplicateEvents(eventsList: TelemetryEvent[]): TelemetryEvent[] {
   const result: TelemetryEvent[] = [];
 
   for (const evt of eventsList) {
+    if (!evt) continue;
+
     // 1. Check exact event_id match
-    const existingIndex = result.findIndex((e) => e.event_id === evt.event_id);
-    if (existingIndex !== -1) {
-      result[existingIndex] = { ...result[existingIndex], ...evt };
-      continue;
-    }
-
-    // 2. Check hitl_request duplication (by hitl_id, request_id, or prompt)
-    if (evt.event_type === 'hitl_request') {
-      const hitlId = evt.payload?.hitl_id || evt.payload?.request_id;
-      const prompt = evt.payload?.prompt;
-      const matchIndex = result.findIndex(
-        (e) =>
-          e.event_type === 'hitl_request' &&
-          ((hitlId && (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)) ||
-            (prompt && e.payload?.prompt === prompt))
-      );
-      if (matchIndex !== -1) {
-        result[matchIndex] = { ...result[matchIndex], ...evt };
+    if (evt.event_id) {
+      const existingIndex = result.findIndex((e) => e.event_id === evt.event_id);
+      if (existingIndex !== -1) {
+        result[existingIndex] = { ...result[existingIndex], ...evt };
         continue;
       }
     }
 
-    // 3. Check user_message duplication by content
-    if (evt.event_type === 'user_message' && evt.payload?.content) {
-      const matchIndex = result.findIndex(
-        (e) => e.event_type === 'user_message' && e.payload?.content === evt.payload.content
+    // 2. Check user message content match
+    const isUser = evt.event_type === 'user_message' || evt.event_type === 'user_prompt';
+    const content = evt.payload?.content || evt.payload?.text;
+    if (isUser && content) {
+      const existingUserIdx = result.findIndex(
+        (e) => (e.event_type === 'user_message' || e.event_type === 'user_prompt') &&
+               (e.payload?.content === content || e.payload?.text === content)
       );
-      if (matchIndex !== -1) {
-        result[matchIndex] = { ...result[matchIndex], ...evt };
+      if (existingUserIdx !== -1) {
+        result[existingUserIdx] = { ...result[existingUserIdx], ...evt };
         continue;
       }
     }
 
-    // 4. Check hitl_response duplication
-    if (evt.event_type === 'hitl_response') {
-      const hitlId = evt.payload?.hitl_id || evt.payload?.request_id;
-      if (hitlId) {
-        const matchIndex = result.findIndex(
-          (e) =>
-            e.event_type === 'hitl_response' &&
-            (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)
-        );
-        if (matchIndex !== -1) {
-          result[matchIndex] = { ...result[matchIndex], ...evt };
-          continue;
-        }
+    // 3. Check agent message response content match
+    const isAgent = evt.event_type === 'agent_message' || evt.event_type === 'agent_response';
+    if (isAgent && content) {
+      const existingAgentIdx = result.findIndex(
+        (e) => (e.event_type === 'agent_message' || e.event_type === 'agent_response') &&
+               (e.payload?.content === content || e.payload?.text === content)
+      );
+      if (existingAgentIdx !== -1) {
+        result[existingAgentIdx] = { ...result[existingAgentIdx], ...evt };
+        continue;
       }
     }
 
-    // 5. Check agent_finished duplication by run_id
-    if (evt.event_type === 'agent_finished' && evt.run_id) {
-      const matchIndex = result.findIndex(
-        (e) => e.event_type === 'agent_finished' && e.run_id === evt.run_id
+    // 4. Check agent_started / agent_finished markers per run_id
+    if ((evt.event_type === 'agent_started' || evt.event_type === 'agent_finished') && evt.run_id) {
+      const existingMarkerIdx = result.findIndex(
+        (e) => e.event_type === evt.event_type && e.run_id === evt.run_id
       );
-      if (matchIndex !== -1) {
-        result[matchIndex] = { ...result[matchIndex], ...evt };
+      if (existingMarkerIdx !== -1) {
+        result[existingMarkerIdx] = { ...result[existingMarkerIdx], ...evt };
         continue;
       }
     }
