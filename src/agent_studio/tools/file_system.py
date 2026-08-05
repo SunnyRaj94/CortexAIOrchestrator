@@ -11,10 +11,9 @@ class FileSystemTool(Capability):
     input_schema: Dict[str, Any] = {
         "action": "write | read | list | delete (required)",
         "path": "absolute or relative file path (required)",
-        "content": "string content (required for write action)"
+        "content": "string content (required for write action)",
     }
     requires_hitl: bool = False
-
 
     async def execute(
         self, inputs: Dict[str, Any], context: Dict[str, Any]

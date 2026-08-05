@@ -11,10 +11,9 @@ class ShellExecutorTool(Capability):
     input_schema: Dict[str, Any] = {
         "command": "shell command line string to execute (required)",
         "cwd": "working directory path (optional, default '.')",
-        "timeout": "timeout in seconds (optional, default 30)"
+        "timeout": "timeout in seconds (optional, default 30)",
     }
     requires_hitl: bool = True
-
 
     async def execute(
         self, inputs: Dict[str, Any], context: Dict[str, Any]

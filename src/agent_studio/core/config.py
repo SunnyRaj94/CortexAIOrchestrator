@@ -4,7 +4,6 @@ from typing import Any, Dict, Optional
 import yaml
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
 
@@ -28,7 +27,6 @@ class AppSettings(BaseSettings):
     def get_config_path(self, file_name: str) -> Path:
         """Dynamically resolve configuration paths using absolute project root."""
         return PROJECT_ROOT / "configs" / self.APP_ENV / file_name
-
 
 
 def load_yaml_config(file_path: Path) -> Dict[str, Any]:

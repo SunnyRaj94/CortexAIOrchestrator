@@ -2,6 +2,7 @@ import pytest
 from agent_studio.capabilities.base import Capability, CapabilityType
 from agent_studio.capabilities.registry import CapabilityRegistry
 
+
 class DummyCapability(Capability):
     id: str = "dummy_tool"
     name: str = "Dummy Tool"
@@ -11,6 +12,7 @@ class DummyCapability(Capability):
 
     async def execute(self, inputs: dict, context: dict) -> dict:
         return {"result": f"processed {inputs.get('text', '')}"}
+
 
 @pytest.mark.asyncio
 async def test_capability_registry():

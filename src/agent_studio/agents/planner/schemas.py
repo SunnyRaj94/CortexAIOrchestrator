@@ -1,6 +1,7 @@
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 
+
 class ExecutionTask(BaseModel):
     id: str
     title: str
@@ -10,6 +11,7 @@ class ExecutionTask(BaseModel):
     inputs: Dict[str, Any] = Field(default_factory=dict)
     dependencies: List[str] = Field(default_factory=list)
     requires_hitl: bool = False
+
 
 class ExecutionPlan(BaseModel):
     goal: str

@@ -2,6 +2,7 @@ from typing import Dict, Any, List, Optional
 from agent_studio.capabilities.registry import capability_registry
 from agent_studio.capabilities.base import CapabilityType
 
+
 class DynamicEntityRegistry:
     def get_agents(self) -> List[Dict[str, Any]]:
         caps = capability_registry.list_all()
@@ -12,7 +13,8 @@ class DynamicEntityRegistry:
                 "type": "agent",
                 "usage": f"/agent {c.id} <message> or /{c.id} <message>",
             }
-            for c in caps if c.type == CapabilityType.AGENT
+            for c in caps
+            if c.type == CapabilityType.AGENT
         ]
 
     def get_tools(self) -> List[Dict[str, Any]]:
@@ -24,7 +26,8 @@ class DynamicEntityRegistry:
                 "type": "tool",
                 "usage": f"/{c.id} <args>",
             }
-            for c in caps if c.type == CapabilityType.TOOL
+            for c in caps
+            if c.type == CapabilityType.TOOL
         ]
 
     def get_mcps(self) -> List[Dict[str, Any]]:

@@ -25,5 +25,4 @@ class CapabilityRegistry:
         return "\n".join(lines)
 
 
-
 capability_registry = CapabilityRegistry()

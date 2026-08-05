@@ -4,6 +4,7 @@ from agent_studio.agents.planner.schemas import ExecutionPlan
 from agent_studio.capabilities.registry import capability_registry
 from agent_studio.core.hitl import hitl_manager
 
+
 class ExecutionEngine:
     def __init__(self):
         self.registry = capability_registry

@@ -76,7 +76,6 @@ class SandboxedAgentExecutor:
 
         messages = [SystemMessage(content=self.system_prompt)]
 
-
         # Get conversation queue
         user_msg_queue = session_queue_manager.get_queue(conversation_id)
         logger.debug(
@@ -313,14 +312,19 @@ Provide a clear, direct, well-structured, and helpful Markdown answer to the use
 
                     try:
                         synth_msg = [
-                            SystemMessage(content="You format agent execution results into clean, beautiful Markdown answers."),
-                            HumanMessage(content=synth_prompt)
+                            SystemMessage(
+                                content="You format agent execution results into clean, beautiful Markdown answers."
+                            ),
+                            HumanMessage(content=synth_prompt),
                         ]
                         synth_response = await self.llm.ainvoke(synth_msg)
                         final_content = str(synth_response.content).strip()
                     except Exception as synth_err:
                         logger.warning(f"[executor] Synthesis failed: {synth_err}")
-                        final_content = f"Execution completed for goal: {plan.goal}\n\nOutputs:\n" + json.dumps(final_outputs, default=str, indent=2)
+                        final_content = (
+                            f"Execution completed for goal: {plan.goal}\n\nOutputs:\n"
+                            + json.dumps(final_outputs, default=str, indent=2)
+                        )
 
                     response_evt_id = f"evt_response_{uuid.uuid4().hex[:12]}"
                     await event_queue.put(
@@ -338,7 +342,6 @@ Provide a clear, direct, well-structured, and helpful Markdown answer to the use
                             "payload": {},
                         }
                     )
-
 
             except Exception as e:
                 import traceback

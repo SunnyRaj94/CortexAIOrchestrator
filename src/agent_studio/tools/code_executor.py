@@ -14,7 +14,6 @@ class CodeExecutorTool(Capability):
     }
     requires_hitl: bool = False
 
-
     async def execute(
         self, inputs: Dict[str, Any], context: Dict[str, Any]
     ) -> Dict[str, Any]:

@@ -115,7 +115,6 @@ class LooseMessageRequest(BaseModel):
     user_payload: Optional[Dict[str, Any]] = None
 
 
-
 @router.post("/conversations/{conversation_id}/stream")
 async def chat_post_stream(
     conversation_id: str, request_data: LooseMessageRequest, raw_request: Request
