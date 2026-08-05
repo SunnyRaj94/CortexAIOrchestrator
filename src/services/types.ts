@@ -72,18 +72,26 @@ export type AgentStatus = 'idle' | 'running' | 'waiting_hitl' | 'completed' | 'f
 export type EventType =
   | 'agent_started'
   | 'user_message'
+  | 'user_prompt'
   | 'agent_message'
   | 'agent_response'
+  | 'assistant_message'
   | 'agent_thinking'
+  | 'thinking'
+  | 'reasoning'
   | 'tool_started'
   | 'tool_completed'
   | 'tool_failed'
+  | 'tool_call'
+  | 'tool_execution'
   | 'hitl_request'
+  | 'hitl_prompt'
   | 'hitl_response'
   | 'agent_finished'
   | 'exception'
   | 'system_message'
-  | 'clear_conversation';
+  | 'clear_conversation'
+  | (string & {});
 
 export interface TelemetryEvent {
   event_id: string;

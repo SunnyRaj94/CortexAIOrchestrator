@@ -337,12 +337,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
             {rowVirtualizer.getVirtualItems().map((virtualItem) => {
               const evt = events[virtualItem.index];
               if (!evt) return null;
-              const isUser = evt.event_type === 'user_message';
-              const isAgent = evt.event_type === 'agent_message' || evt.event_type === 'agent_response';
-              const isThinking = evt.event_type === 'agent_thinking';
-              const isHitl = evt.event_type === 'hitl_request';
+              const isUser = evt.event_type === 'user_message' || evt.event_type === 'user_prompt' || evt.payload?.role === 'user';
+              const isAgent = evt.event_type === 'agent_message' || evt.event_type === 'agent_response' || evt.event_type === 'assistant_message' || evt.payload?.role === 'assistant';
+              const isThinking = evt.event_type === 'agent_thinking' || evt.event_type === 'thinking' || evt.event_type === 'reasoning';
+              const isHitl = evt.event_type === 'hitl_request' || evt.event_type === 'hitl_prompt';
               const isHitlResponse = evt.event_type === 'hitl_response';
-              const isTool = ['tool_started', 'tool_completed', 'tool_failed'].includes(evt.event_type);
+              const isTool = ['tool_started', 'tool_completed', 'tool_failed', 'tool_call', 'tool_execution'].includes(evt.event_type) || evt.event_type.startsWith('tool_');
               const isSystem = evt.event_type === 'system_message';
               const isClear = evt.event_type === 'clear_conversation';
               const isFinished = evt.event_type === 'agent_finished';
@@ -530,7 +530,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className={`text-xs font-semibold ${evt.event_type === 'tool_failed' ? 'text-red-400' : 'text-neutral-400'}`}>
-                              Tool {evt.event_type === 'tool_started' ? 'Started' : evt.event_type === 'tool_failed' ? 'Failed' : 'Completed'}: <span className="font-mono text-neutral-300 font-bold">{evt.payload?.tool_name}</span>
+                              Tool {evt.event_type === 'tool_started' ? 'Started' : evt.event_type === 'tool_failed' ? 'Failed' : 'Completed'}: <span className="font-mono text-neutral-300 font-bold">{evt.payload?.name || evt.payload?.tool_name || evt.payload?.tool}</span>
                             </span>
                             <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                           </div>
