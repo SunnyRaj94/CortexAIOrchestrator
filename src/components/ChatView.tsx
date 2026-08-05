@@ -336,7 +336,7 @@ export const ChatView: React.FC = () => {
               const evt = events[virtualItem.index];
               if (!evt) return null;
               const isUser = evt.event_type === 'user_message';
-              const isAgent = evt.event_type === 'agent_message';
+              const isAgent = evt.event_type === 'agent_message' || evt.event_type === 'agent_response';
               const isThinking = evt.event_type === 'agent_thinking';
               const isHitl = evt.event_type === 'hitl_request';
               const isTool = ['tool_started', 'tool_completed', 'tool_failed'].includes(evt.event_type);
@@ -369,7 +369,7 @@ export const ChatView: React.FC = () => {
                           <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                         </div>
                         <div className="text-sm text-neutral-300 bg-neutral-800/40 border border-neutral-800/80 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap">
-                          {evt.payload?.content}
+                          {evt.payload?.content || evt.payload?.text}
                         </div>
                       </div>
                     </div>
@@ -386,7 +386,7 @@ export const ChatView: React.FC = () => {
                           <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                         </div>
                         <div className="text-sm text-neutral-200 bg-indigo-950/20 border border-indigo-900/40 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap prose prose-invert max-w-none">
-                          {evt.payload?.content}
+                          {evt.payload?.content || evt.payload?.text || evt.payload?.response}
                         </div>
                       </div>
                     </div>
@@ -403,7 +403,7 @@ export const ChatView: React.FC = () => {
                           <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                         </div>
                         <div className="text-xs text-neutral-400 bg-neutral-900/30 border border-neutral-800/50 rounded-xl px-4 py-2.5 font-mono italic">
-                          {evt.payload?.text}
+                          {evt.payload?.text || evt.payload?.content}
                         </div>
                       </div>
                     </div>

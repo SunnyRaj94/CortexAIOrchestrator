@@ -73,6 +73,7 @@ export type EventType =
   | 'agent_started'
   | 'user_message'
   | 'agent_message'
+  | 'agent_response'
   | 'agent_thinking'
   | 'tool_started'
   | 'tool_completed'
