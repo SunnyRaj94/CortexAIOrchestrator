@@ -242,7 +242,22 @@ class SandboxedAgentExecutor:
                         plan, context={"conversation_id": conversation_id}
                     ):
                         evt_type = evt.get("event")
-                        if evt_type == "capability_started":
+                        if evt_type == "hitl_request":
+                            await event_queue.put(
+                                {
+                                    "event_id": evt.get("request_id"),
+                                    "event_type": "hitl_request",
+                                    "status": "waiting_hitl",
+                                    "payload": {
+                                        "hitl_id": evt.get("request_id"),
+                                        "task_id": evt.get("task_id"),
+                                        "capability": evt.get("capability"),
+                                        "inputs": evt.get("inputs"),
+                                        "prompt": evt.get("prompt"),
+                                    },
+                                }
+                            )
+                        elif evt_type == "capability_started":
                             await event_queue.put(
                                 {
                                     "event_type": "tool_started",
@@ -255,7 +270,7 @@ class SandboxedAgentExecutor:
                             )
                         elif evt_type == "capability_finished":
                             res = evt.get("result", {})
-                            final_outputs.append(str(res))
+                            final_outputs.append(res)
                             await event_queue.put(
                                 {
                                     "event_type": "tool_finished",
@@ -263,6 +278,17 @@ class SandboxedAgentExecutor:
                                     "payload": {
                                         "task_id": evt.get("task_id"),
                                         "result": res,
+                                    },
+                                }
+                            )
+                        elif evt_type == "task_skipped":
+                            await event_queue.put(
+                                {
+                                    "event_type": "tool_skipped",
+                                    "status": "completed",
+                                    "payload": {
+                                        "task_id": evt.get("task_id"),
+                                        "reason": evt.get("reason"),
                                     },
                                 }
                             )
@@ -278,18 +304,31 @@ class SandboxedAgentExecutor:
                                 }
                             )
 
-                    # Send final merged summary response
+                    # Synthesize final Markdown response using LLM
+                    synth_prompt = f"""User Request: {current_input}
+Execution Goal: {plan.goal}
+Execution Task Outputs: {json.dumps(final_outputs, default=str, indent=2)}
+
+Provide a clear, direct, well-structured, and helpful Markdown answer to the user's request based on the execution task outputs above. Do NOT output raw JSON dictionaries. Use markdown headers, bullet points, and formatting."""
+
+                    try:
+                        synth_msg = [
+                            SystemMessage(content="You format agent execution results into clean, beautiful Markdown answers."),
+                            HumanMessage(content=synth_prompt)
+                        ]
+                        synth_response = await self.llm.ainvoke(synth_msg)
+                        final_content = str(synth_response.content).strip()
+                    except Exception as synth_err:
+                        logger.warning(f"[executor] Synthesis failed: {synth_err}")
+                        final_content = f"Execution completed for goal: {plan.goal}\n\nOutputs:\n" + json.dumps(final_outputs, default=str, indent=2)
+
                     response_evt_id = f"evt_response_{uuid.uuid4().hex[:12]}"
-                    merged_content = (
-                        f"Execution completed for goal: {plan.goal}\n\nOutputs:\n"
-                        + "\n".join(final_outputs)
-                    )
                     await event_queue.put(
                         {
                             "event_id": response_evt_id,
                             "event_type": "agent_response",
                             "status": "completed",
-                            "payload": {"content": merged_content},
+                            "payload": {"content": final_content},
                         }
                     )
                     await event_queue.put(
@@ -299,6 +338,7 @@ class SandboxedAgentExecutor:
                             "payload": {},
                         }
                     )
+
 
             except Exception as e:
                 import traceback
