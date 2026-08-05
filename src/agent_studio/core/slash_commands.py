@@ -67,11 +67,15 @@ class SlashCommandRegistry:
 
 def _handle_help(args: str, context: dict) -> List[Dict[str, Any]]:
     registry: SlashCommandRegistry = context["registry"]
-    lines = ["**Available Slash Commands**\n"]
+    lines = [
+        "### 📚 Available Commands",
+        "",
+        "| Command | Description | Direct Usage |",
+        "|---|---|---|",
+    ]
     for cmd in sorted(registry.all_commands(), key=lambda c: c.name):
-        alias_str = f"  _(aliases: {', '.join(cmd.aliases)})_" if cmd.aliases else ""
-        llm_tag = "🤖 LLM" if cmd.needs_llm else "⚡ Direct"
-        lines.append(f"`{cmd.usage}` — {cmd.description} [{llm_tag}]{alias_str}")
+        lines.append(f"| `{cmd.name}` | {cmd.description} | `{cmd.usage}` |")
+    lines.append("\n💡 *Tip: Run `/agents`, `/tools`, or `/mcps` for specialized breakdowns.*")
     return [
         {
             "event_type": "system_message",
@@ -82,28 +86,22 @@ def _handle_help(args: str, context: dict) -> List[Dict[str, Any]]:
 
 
 def _handle_agents(args: str, context: dict) -> Any:
-    # If args are provided (e.g. /agents research_agent what is weather), delegate to agent run
     if args.strip():
         return _handle_agent_run(args, context)
 
-    from agent_studio.core.config import settings
-    from pathlib import Path
+    from agent_studio.core.entity_registry import entity_registry
 
-    agents_dir = Path("configs") / settings.APP_ENV / "agents"
-    agents = []
-    if agents_dir.exists():
-        for yaml_file in sorted(agents_dir.glob("*.yaml")):
-            agents.append(
-                {
-                    "name": yaml_file.stem,
-                    "config_file": str(yaml_file),
-                }
-            )
-    lines = ["**Available Agents**"]
+    agents = entity_registry.get_agents()
+    lines = [
+        "### 🤖 Configured Agents",
+        "",
+        "| Agent Name | Description | Direct Usage |",
+        "|---|---|---|",
+    ]
     for a in agents:
-        lines.append(f"• `{a['name']}` — {a['config_file']}")
-    lines.append("\n💡 To run a specific agent: `/agent <agent_name> <your message>`")
-    text = "\n".join(lines) if agents else "No agent configs found."
+        lines.append(f"| `{a['name']}` | {a['description']} | `{a['usage']}` |")
+
+    text = "\n".join(lines) if agents else "No agent configurations found."
     return [
         {
             "event_type": "system_message",
@@ -118,12 +116,7 @@ def _handle_agents(args: str, context: dict) -> Any:
 
 
 def _handle_agent_run(args: str, context: dict) -> Any:
-    """
-    LLM-assisted: /agent <agent_name> <message>
-    Loads target agent configuration dynamically for a single turn execution.
-    """
     from agent_studio.core.config import settings, load_yaml_config
-    from pathlib import Path
 
     parts = args.strip().split(maxsplit=1)
     if len(parts) < 2:
@@ -132,7 +125,6 @@ def _handle_agent_run(args: str, context: dict) -> Any:
     agent_name = parts[0].lower().replace("-", "_")
     user_message = parts[1]
 
-    # Load agent config to get system prompt & tools settings
     config_path = Path("configs") / settings.APP_ENV / "agents" / f"{agent_name}.yaml"
     if not config_path.exists():
         return f"[SLASH_ERROR] Agent configuration '{agent_name}' not found."
@@ -156,19 +148,24 @@ def _handle_agent_run(args: str, context: dict) -> Any:
 
 
 def _handle_tools(args: str, context: dict) -> List[Dict[str, Any]]:
-    from agent_studio.tools.web_search import CustomWebSearchTool
+    from agent_studio.core.entity_registry import entity_registry
 
-    tool = CustomWebSearchTool()
-    tools_list = [{"name": tool.name, "description": tool.description}]
-    text = "**Available Tools**\n" + "\n".join(
-        f"• `{t['name']}` — {t['description']}" for t in tools_list
-    )
+    tools_list = entity_registry.get_tools()
+    lines = [
+        "### 🛠️ Registered Tools",
+        "",
+        "| Tool Name | Capability Description | Direct Usage |",
+        "|---|---|---|",
+    ]
+    for t in tools_list:
+        lines.append(f"| `{t['name']}` | {t['description']} | `{t['usage']}` |")
+
     return [
         {
             "event_type": "system_message",
             "status": "completed",
             "payload": {
-                "text": text,
+                "text": "\n".join(lines),
                 "source": "slash_command:/tools",
                 "data": tools_list,
             },
@@ -177,21 +174,24 @@ def _handle_tools(args: str, context: dict) -> List[Dict[str, Any]]:
 
 
 def _handle_mcp(args: str, context: dict) -> List[Dict[str, Any]]:
-    from agent_studio.providers.mcp.mcp_manager import mcp_manager
+    from agent_studio.core.entity_registry import entity_registry
 
-    servers = (
-        list(mcp_manager.servers.keys()) if hasattr(mcp_manager, "servers") else []
-    )
-    text = (
-        "**Active MCP Servers**\n" + "\n".join(f"• `{s}`" for s in servers)
-        if servers
-        else "No MCP servers currently registered."
-    )
+    mcps = entity_registry.get_mcps()
+    lines = [
+        "### 🔌 Active MCP Servers",
+        "",
+        "| MCP Server | Capability Description | Direct Usage |",
+        "|---|---|---|",
+    ]
+    for m in mcps:
+        lines.append(f"| `{m['name']}` | {m['description']} | `{m['usage']}` |")
+
+    text = "\n".join(lines) if mcps else "No active MCP server connections."
     return [
         {
             "event_type": "system_message",
             "status": "completed",
-            "payload": {"text": text, "source": "slash_command:/mcp", "data": servers},
+            "payload": {"text": text, "source": "slash_command:/mcp", "data": mcps},
         }
     ]
 
