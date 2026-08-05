@@ -76,11 +76,16 @@ def _handle_help(args: str, context: dict) -> List[Dict[str, Any]]:
     for cmd in sorted(registry.all_commands(), key=lambda c: c.name):
         lines.append(f"| `{cmd.name}` | {cmd.description} | `{cmd.usage}` |")
     lines.append("\n💡 *Tip: Run `/agents`, `/tools`, or `/mcps` for specialized breakdowns.*")
+    text = "\n".join(lines)
     return [
         {
             "event_type": "system_message",
             "status": "completed",
-            "payload": {"text": "\n".join(lines), "source": "slash_command:/help"},
+            "payload": {
+                "content": text,
+                "text": text,
+                "source": "slash_command:/help",
+            },
         }
     ]
 
@@ -107,6 +112,7 @@ def _handle_agents(args: str, context: dict) -> Any:
             "event_type": "system_message",
             "status": "completed",
             "payload": {
+                "content": text,
                 "text": text,
                 "source": "slash_command:/agents",
                 "data": agents,
@@ -160,12 +166,14 @@ def _handle_tools(args: str, context: dict) -> List[Dict[str, Any]]:
     for t in tools_list:
         lines.append(f"| `{t['name']}` | {t['description']} | `{t['usage']}` |")
 
+    text = "\n".join(lines)
     return [
         {
             "event_type": "system_message",
             "status": "completed",
             "payload": {
-                "text": "\n".join(lines),
+                "content": text,
+                "text": text,
                 "source": "slash_command:/tools",
                 "data": tools_list,
             },
@@ -191,7 +199,12 @@ def _handle_mcp(args: str, context: dict) -> List[Dict[str, Any]]:
         {
             "event_type": "system_message",
             "status": "completed",
-            "payload": {"text": text, "source": "slash_command:/mcp", "data": mcps},
+            "payload": {
+                "content": text,
+                "text": text,
+                "source": "slash_command:/mcp",
+                "data": mcps,
+            },
         }
     ]
 
@@ -219,12 +232,14 @@ def _handle_status(args: str, context: dict) -> List[Dict[str, Any]]:
         f"• SQLite DB: `{settings.SQLITE_DB_PATH}` ({'✅ exists' if db_exists else '❌ missing'})",
         f"• Log file: `{settings.LOG_FILE_PATH}` ({'✅ exists' if log_exists else '❌ missing'})",
     ]
+    text = "\n".join(lines)
     return [
         {
             "event_type": "system_message",
             "status": "completed",
             "payload": {
-                "text": "\n".join(lines),
+                "content": text,
+                "text": text,
                 "source": "slash_command:/status",
                 "data": status_data,
             },
@@ -234,12 +249,14 @@ def _handle_status(args: str, context: dict) -> List[Dict[str, Any]]:
 
 def _handle_clear(args: str, context: dict) -> List[Dict[str, Any]]:
     """Signals the frontend to clear visible events. Does not delete DB records."""
+    text = "Conversation view cleared."
     return [
         {
             "event_type": "clear_conversation",
             "status": "completed",
             "payload": {
-                "text": "Conversation view cleared.",
+                "content": text,
+                "text": text,
                 "source": "slash_command:/clear",
             },
         }
