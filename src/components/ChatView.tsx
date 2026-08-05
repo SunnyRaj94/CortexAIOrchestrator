@@ -340,12 +340,13 @@ export const ChatView: React.FC = () => {
               const isAgent = evt.event_type === 'agent_message' || evt.event_type === 'agent_response';
               const isThinking = evt.event_type === 'agent_thinking';
               const isHitl = evt.event_type === 'hitl_request';
+              const isHitlResponse = evt.event_type === 'hitl_response';
               const isTool = ['tool_started', 'tool_completed', 'tool_failed'].includes(evt.event_type);
               const isSystem = evt.event_type === 'system_message';
               const isClear = evt.event_type === 'clear_conversation';
               const isFinished = evt.event_type === 'agent_finished';
               const isStarted = evt.event_type === 'agent_started';
-              const isKnown = isUser || isAgent || isThinking || isHitl || isTool || isSystem || isClear || isFinished || isStarted;
+              const isKnown = isUser || isAgent || isThinking || isHitl || isHitlResponse || isTool || isSystem || isClear || isFinished || isStarted;
 
               return (
                 <div
@@ -409,6 +410,17 @@ export const ChatView: React.FC = () => {
                           {evt.payload?.text || evt.payload?.content}
                         </div>
                       </div>
+                    </div>
+                  )}
+
+                  {isHitlResponse && (
+                    <div className="flex items-center gap-3 my-2">
+                      <div className="flex-1 h-px bg-teal-950/60" />
+                      <span className="text-[10px] text-teal-400 font-mono font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/20 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3 h-3 text-teal-400" />
+                        Human Verification Decision Submitted
+                      </span>
+                      <div className="flex-1 h-px bg-teal-950/60" />
                     </div>
                   )}
 

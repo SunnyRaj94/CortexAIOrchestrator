@@ -127,6 +127,26 @@ export const useAppStore = create<AppState>((set) => ({
         }
       }
 
+      // Deduplicate hitl_request events by hitl_id / request_id
+      if (event.event_type === 'hitl_request') {
+        const hitlId = event.payload?.hitl_id || event.payload?.request_id;
+        if (hitlId) {
+          const existingHitlIndex = state.events.findIndex(
+            (e) =>
+              e.event_type === 'hitl_request' &&
+              (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)
+          );
+          if (existingHitlIndex !== -1) {
+            const updatedEvents = [...state.events];
+            updatedEvents[existingHitlIndex] = {
+              ...state.events[existingHitlIndex],
+              ...event,
+            };
+            return { events: updatedEvents };
+          }
+        }
+      }
+
       return {
         events: [...state.events, event],
       };
