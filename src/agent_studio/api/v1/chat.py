@@ -147,35 +147,32 @@ async def chat_post_stream(
     }
 
 
-@router.post("/conversations/{conversation_id}/messages")
-@router.post("/conversations/{conversation_id}/chat")
-async def chat_post_messages(
-    conversation_id: str, request_data: LooseMessageRequest, raw_request: Request
-):
-    user_message = (
-        request_data.prompt or request_data.content or request_data.message or "Hello"
-    )
+class ChatCompletionMessage(BaseModel):
+    role: str
+    content: str
 
-    from agent_studio.core.session_queue import session_queue_manager
+class ChatCompletionRequest(BaseModel):
+    messages: list[ChatCompletionMessage]
 
-    logger.debug(
-        f"[POST /conversations/messages] conversation_id={conversation_id!r} | "
-        f"message={user_message!r} | client={raw_request.client}"
-    )
+@router.post("/chat/completions")
+async def chat_completions(request: ChatCompletionRequest):
+    from agent_studio.core.orchestrator import run_orchestrator
 
-    active_queues = list(session_queue_manager._queues.keys())
-    logger.debug(f"[POST /conversations/messages] Active queues: {active_queues}")
-
-    queue = session_queue_manager.get_queue(conversation_id)
-    await queue.put(user_message)
-
-    logger.info(
-        f"[POST /conversations/messages] Enqueued | "
-        f"conversation_id={conversation_id!r} | queue_size={queue.qsize()}"
-    )
+    last_msg = request.messages[-1].content if request.messages else ""
+    result = await run_orchestrator(last_msg)
 
     return {
-        "status": "queued",
-        "conversation_id": conversation_id,
-        "message": user_message,
+        "id": "chatcmpl-orchestrated",
+        "object": "chat.completion",
+        "choices": [
+            {
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": result["merged_response"]
+                },
+                "finish_reason": "stop"
+            }
+        ]
     }
+
