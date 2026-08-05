@@ -13,6 +13,8 @@ import {
   Cpu
 } from 'lucide-react';
 
+import { logger } from '../services/logger';
+
 interface ClaudeInputBoxProps {
   onSendMessage: (message: string, files: { name: string; size: string }[]) => void;
   attachedFiles: { name: string; size: string }[];
@@ -33,6 +35,9 @@ export const ClaudeInputBox: React.FC<ClaudeInputBoxProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim() && attachedFiles.length === 0) return;
+    const isCmd = text.trim().startsWith('/');
+    const cmdName = isCmd ? text.trim().split(' ')[0] : 'prompt_submit';
+    logger.cmd(cmdName, { text: text.trim(), attachedFilesCount: attachedFiles.length });
     onSendMessage(text, attachedFiles);
     setText('');
   };

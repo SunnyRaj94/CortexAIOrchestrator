@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { useUserStore } from '../store/userStore';
 import { api } from '../services/api';
+import { logger } from '../services/logger';
 import { TelemetryEvent } from '../services/types';
 import { HeaderNav } from './HeaderNav';
 import { StatusBar } from './StatusBar';
