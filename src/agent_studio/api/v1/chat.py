@@ -13,7 +13,7 @@ router = APIRouter()
 class ChatStreamRequest(BaseModel):
     conversation_id: str
     message: str
-    agent_name: str = "ResearchAgent"
+    agent_name: str = "GlobalPlannerAgent"
     user_payload: Optional[Dict[str, Any]] = None
 
 
@@ -63,7 +63,7 @@ async def chat_get_stream(
     message: Optional[str] = None,
     q: Optional[str] = None,
     prompt: Optional[str] = None,
-    agent_name: str = "ResearchAgent",
+    agent_name: str = "GlobalPlannerAgent",
     raw_request: Request = None,
 ):
     # Only use an initial message if explicitly provided by the client
@@ -111,8 +111,9 @@ class LooseMessageRequest(BaseModel):
     message: Optional[str] = None
     prompt: Optional[str] = None
     content: Optional[str] = None
-    agent_name: Optional[str] = "ResearchAgent"
+    agent_name: Optional[str] = "GlobalPlannerAgent"
     user_payload: Optional[Dict[str, Any]] = None
+
 
 
 @router.post("/conversations/{conversation_id}/stream")

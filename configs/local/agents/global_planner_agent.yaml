@@ -1,0 +1,19 @@
+agent:
+  name: "GlobalPlannerAgent"
+  description: "Global Orchestrator Agent using 2-Phase Planning & Capability Orchestration."
+  model:
+    provider: "openai"
+    model_id: "gpt-4o-mini"
+    temperature: 0.0
+  sandbox:
+    max_execution_time_seconds: 300
+    max_tool_iterations: 20
+    allow_file_write: true
+  tools:
+    builtins:
+      - "file_system"
+      - "shell_executor"
+      - "code_executor"
+      - "search_web"
+  system_prompt: |
+    You are GlobalPlannerAgent, the main orchestrator agent.
