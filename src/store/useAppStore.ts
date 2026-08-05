@@ -121,7 +121,12 @@ export const useAppStore = create<AppState>((set) => ({
     set({ isLoadingConversations: true, apiError: null });
     try {
       const conversations = await api.getConversations();
-      set({ conversations, isLoadingConversations: false, apiError: null });
+      set((state) => ({
+        conversations,
+        isLoadingConversations: false,
+        apiError: null,
+        activeConversationId: state.activeConversationId || (conversations[0]?.id || null)
+      }));
     } catch (error) {
       console.error('Error fetching conversations:', error);
       set({ 

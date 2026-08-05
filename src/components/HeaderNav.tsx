@@ -82,7 +82,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           ) : (
             <div className="flex items-center gap-1.5 group cursor-pointer" onClick={() => setIsEditing(true)}>
               <span className="font-semibold text-white truncate max-w-[200px] sm:max-w-[300px]">
-                {activeConv ? activeConv.title : 'Healthcare Agent'}
+                {activeConv?.title || title || 'New Workspace'}
               </span>
               <Edit2 className="w-3 h-3 text-neutral-500 group-hover:text-neutral-300 transition-colors opacity-0 group-hover:opacity-100" />
             </div>
