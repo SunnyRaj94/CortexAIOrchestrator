@@ -148,10 +148,11 @@ export const useAppStore = create<AppState>((set) => ({
   submitHitlResponse: async (hitlId: string, response: any) => {
     try {
       await api.submitHitlResponse(hitlId, response);
+
       // Find and update the hitl_request event in the local store state to signify completion
       set((state) => {
         const nextEvents = state.events.map((e) => {
-          if (e.event_type === 'hitl_request' && e.payload.hitl_id === hitlId) {
+          if (e.event_type === 'hitl_request' && e.payload?.hitl_id === hitlId) {
             return { ...e, status: 'completed' as const };
           }
           return e;
@@ -176,12 +177,32 @@ export const useAppStore = create<AppState>((set) => ({
           events: [...nextEvents, hitlResponseEvent],
         };
       });
+
+      // Fallback 1: Re-fetch full event history from GET /api/v1/conversations/{id}/events
+      const currentActiveId = useAppStore.getState().activeConversationId;
+      if (currentActiveId) {
+        setTimeout(async () => {
+          try {
+            const freshEvents = await api.getConversationEvents(currentActiveId);
+            if (freshEvents && freshEvents.length > 0) {
+              set((state) => {
+                const eventMap = new Map<string, TelemetryEvent>();
+                state.events.forEach((e) => eventMap.set(e.event_id, e));
+                freshEvents.forEach((e) => eventMap.set(e.event_id, e));
+                return { events: Array.from(eventMap.values()) };
+              });
+            }
+          } catch (err) {
+            console.error('Failed to refetch post-HITL events history:', err);
+          }
+        }, 800);
+      }
     } catch (error) {
       console.error('Error submitting HITL response:', error);
       // Update the hitl_request event to failed status in local store
       set((state) => {
         const nextEvents = state.events.map((e) => {
-          if (e.event_type === 'hitl_request' && e.payload.hitl_id === hitlId) {
+          if (e.event_type === 'hitl_request' && e.payload?.hitl_id === hitlId) {
             return { ...e, status: 'failed' as const };
           }
           return e;
