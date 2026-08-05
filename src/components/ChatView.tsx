@@ -194,6 +194,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     }
 
     try {
+      setStreaming(true);
       await api.sendMessage(
         activeConversationId,
         messageText,
@@ -207,8 +208,17 @@ export const ChatView: React.FC<ChatViewProps> = ({
             }
           : undefined
       );
+
+      // Subscribe to SSE stream for live updates
+      api.streamConversationEvents(
+        activeConversationId,
+        (evt) => addEvent(evt),
+        () => setStreaming(false),
+        messageText
+      );
     } catch (err) {
       console.error('Failed to send message:', err);
+      setStreaming(false);
     }
   };
 
