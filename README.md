@@ -13,6 +13,51 @@ Agent Studio Backend is an enterprise-grade agent execution system supporting re
 
 ---
 
+## 📐 Global Agent Execution Architecture & Flow
+
+```mermaid
+flowchart TD
+
+A[User Input] --> B{Slash Command?}
+
+B -->|Yes| C[Execute Capability Directly]
+C -->|Invalid Params| C_ERR[Help & Usage Syntax Guidance]
+
+B -->|No| D[Global Chat Agent]
+
+D --> E[Planner Agent]
+
+E --> F[LangGraph Execution Graph]
+
+F --> G[Research Agent]
+F --> H[JIRA Agent]
+F --> I[RAG Agent]
+F --> J[Python Tool]
+F --> K[Web Search]
+F --> L[MCP Server]
+
+G --> M[Merge Results]
+H --> M
+I --> M
+J --> M
+K --> M
+L --> M
+
+C_ERR --> O[UI]
+C --> O
+M --> N[Global Response]
+N --> O
+```
+
+### Execution Pipeline Overview
+1. **Slash Command Fast-Path Router:** Prompts starting with `/` (e.g. `/jira`, `/python`) bypass LLM planning to execute capability functions directly. On argument validation failures, returns immediate syntax usage guidance.
+2. **LangGraph Global Agent Orchestration:** Natural language inputs enter a stateful LangGraph pipeline:
+   - **Planner Agent Node:** Breaks input into a structured DAG task plan.
+   - **Parallel Sub-Agent Execution Nodes:** Asynchronous fan-out execution across Research, JIRA, RAG, Python, Web Search, and MCP sub-agents.
+   - **Merge Results Node:** Aggregates and synthesizes sub-agent outputs into a unified response for UI streaming while preserving backward API compatibility.
+
+---
+
 ## 🏗️ Project Architecture
 
 ```
