@@ -3,12 +3,13 @@ import { useAppStore } from '../store/useAppStore';
 import { useUserStore } from '../store/userStore';
 import { api } from '../services/api';
 import { TelemetryEvent } from '../services/types';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { HeaderNav } from './HeaderNav';
 import { StatusBar } from './StatusBar';
 import { ExecutionTimeline } from './ExecutionTimeline';
 import { WelcomeState } from './WelcomeState';
 import { ClaudeInputBox } from './ClaudeInputBox';
+import { MarkdownRenderer } from './MarkdownRenderer';
+import { RunCard } from './RunCard';
 import { 
   Cpu, 
   User, 
@@ -59,27 +60,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
   // Compute mock mode flag here (above all hooks) so it is stable across renders
   const isMockMode = !(window as any).ENV?.API_BASE_URL || (window as any).ENV.API_BASE_URL === 'mock';
 
-  // Virtualizer setup for rendering large numbers of telemetry event logs smoothly
-  const rowVirtualizer = useVirtualizer({
-    count: events.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => 90, // reasonable default estimated item height in px
-    overscan: 5,
-  });
-
   // Auto-scroll to bottom of chat when new events arrive
   useEffect(() => {
-    if (events.length > 0) {
-      rowVirtualizer.scrollToIndex(events.length - 1, { align: 'end', behavior: 'smooth' });
+    if (parentRef.current && events.length > 0) {
+      parentRef.current.scrollTop = parentRef.current.scrollHeight;
     }
-  }, [events, rowVirtualizer]);
-
-  // Load static event history whenever the active conversation changes
-  useEffect(() => {
-    if (activeConversationId) {
-      loadStaticEvents(activeConversationId);
-    }
-  }, [activeConversationId, loadStaticEvents]);
+  }, [events]);
 
   // Persistent SSE stream opened once per conversation (real backend mode)
   useEffect(() => {
@@ -209,12 +195,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
           : undefined
       );
 
-      // Subscribe to SSE stream for live updates
+      // Listen for incoming live SSE stream without passing prompt parameter to avoid double triggering
       api.streamConversationEvents(
         activeConversationId,
         (evt) => addEvent(evt),
-        () => setStreaming(false),
-        messageText
+        () => setStreaming(false)
       );
     } catch (err) {
       console.error('Failed to send message:', err);
@@ -322,10 +307,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
         </div>
       )}
 
-      {/* Scrollable Container with useVirtualizer */}
+      {/* Scrollable Container without virtualizer */}
       <div 
         ref={parentRef}
-        className="flex-1 overflow-y-auto p-6 scroll-smooth"
+        className="flex-1 overflow-y-auto p-3.5 md:p-4 scroll-smooth"
       >
         {events.length === 0 ? (
           <WelcomeState 
@@ -335,17 +320,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
             }} 
           />
         ) : (
-          <div>
+          <div className="space-y-3 max-w-[760px] mx-auto">
             <ExecutionTimeline events={events} />
-            <div 
-              style={{
-                height: `${rowVirtualizer.getTotalSize()}px`,
-                width: '100%',
-                position: 'relative',
-              }}
-            >
-            {rowVirtualizer.getVirtualItems().map((virtualItem) => {
-              const evt = events[virtualItem.index];
+            {events.map((evt, index) => {
               if (!evt) return null;
               const isUser = evt.event_type === 'user_message' || evt.event_type === 'user_prompt' || evt.payload?.role === 'user';
               const isAgent = evt.event_type === 'agent_message' || evt.event_type === 'agent_response' || evt.event_type === 'assistant_message' || evt.payload?.role === 'assistant';
@@ -360,19 +337,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               const isKnown = isUser || isAgent || isThinking || isHitl || isHitlResponse || isTool || isSystem || isClear || isFinished || isStarted;
 
               return (
-                <div
-                  key={virtualItem.key}
-                  ref={rowVirtualizer.measureElement}
-                  data-index={virtualItem.index}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    transform: `translateY(${virtualItem.start}px)`,
-                    paddingBottom: '24px', // acts as the spacing margin-bottom
-                  }}
-                >
+                <div key={evt.event_id || index}>
                   {isUser && (
                     <div className="flex gap-4 max-w-3xl mr-auto w-full group">
                       <div className="w-8 h-8 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-300 flex-shrink-0">
@@ -384,24 +349,24 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                         </div>
                         <div className="text-sm text-neutral-300 bg-neutral-800/40 border border-neutral-800/80 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap">
-                          {evt.payload?.content || evt.payload?.text}
+                          {evt.payload?.content || evt.payload?.text || evt.payload?.prompt}
                         </div>
                       </div>
                     </div>
                   )}
 
                   {isAgent && (
-                    <div className="flex gap-4 max-w-3xl mr-auto w-full">
-                      <div className="w-8 h-8 rounded-full bg-indigo-950 border border-indigo-800 flex items-center justify-center text-indigo-400 flex-shrink-0">
-                        <Cpu className="w-4 h-4" />
+                    <div className="flex gap-3 max-w-full mr-auto w-full">
+                      <div className="w-7 h-7 rounded-full bg-indigo-950/80 border border-indigo-800/80 flex items-center justify-center text-indigo-400 flex-shrink-0 mt-0.5">
+                        <Cpu className="w-3.5 h-3.5" />
                       </div>
-                      <div className="flex-1 space-y-1">
+                      <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold text-indigo-400">Agent</span>
-                          <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                          <span className="text-[10px] text-neutral-500 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                         </div>
-                        <div className="text-sm text-neutral-200 bg-indigo-950/20 border border-indigo-900/40 rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap prose prose-invert max-w-none">
-                          {evt.payload?.content || evt.payload?.text || evt.payload?.response}
+                        <div className="bg-neutral-900/40 border border-neutral-800/80 rounded-lg p-3">
+                          <MarkdownRenderer content={evt.payload?.content || evt.payload?.text || evt.payload?.response || ''} />
                         </div>
                       </div>
                     </div>
@@ -587,24 +552,20 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   )}
 
                   {isStarted && (
-                    <div className="flex items-center gap-3 my-2">
-                      <div className="flex-1 h-px bg-indigo-950/60" />
-                      <span className="text-[10px] text-indigo-400 font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping" />
-                        Agent Run Started
+                    <div className="flex items-center justify-center my-1.5">
+                      <span className="text-[11px] text-blue-400 font-mono font-medium px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center gap-1.5 shadow-sm">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping" />
+                        ● Started
                       </span>
-                      <div className="flex-1 h-px bg-indigo-950/60" />
                     </div>
                   )}
 
                   {isFinished && (
-                    <div className="flex items-center gap-3 my-2">
-                      <div className="flex-1 h-px bg-emerald-950/60" />
-                      <span className="text-[10px] text-emerald-400 font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-1.5">
+                    <div className="flex items-center justify-center my-1.5">
+                      <span className="text-[11px] text-emerald-400 font-mono font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-1.5 shadow-sm">
                         <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                        Agent Execution Finished
+                        ✓ Completed
                       </span>
-                      <div className="flex-1 h-px bg-emerald-950/60" />
                     </div>
                   )}
 
@@ -625,7 +586,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 </div>
               );
             })}
-          </div>
           </div>
         )}
       </div>
