@@ -403,13 +403,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   )}
 
                   {isHitlResponse && (
-                    <div className="flex items-center gap-3 my-2">
-                      <div className="flex-1 h-px bg-teal-950/60" />
-                      <span className="text-[10px] text-teal-400 font-mono font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/20 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3 h-3 text-teal-400" />
+                    <div className="flex items-center gap-3 my-3">
+                      <div className="flex-1 h-px bg-[#2B2F38]" />
+                      <span className="text-[10px] text-neutral-400 font-mono flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#111318] border border-[#2B2F38]">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                         Human Verification Decision Submitted
                       </span>
-                      <div className="flex-1 h-px bg-teal-950/60" />
+                      <div className="flex-1 h-px bg-[#2B2F38]" />
                     </div>
                   )}
 

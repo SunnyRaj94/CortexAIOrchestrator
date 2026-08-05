@@ -49,11 +49,11 @@ export const InspectorPanel: React.FC = () => {
     const failedTools = events.filter(e => e.event_type === 'tool_failed').length;
 
     return (
-      <aside className="w-96 flex flex-col h-full bg-[#0b0c10] border-l border-[#1f2937] text-neutral-300 font-sans select-none">
+      <aside className="w-full flex flex-col h-full bg-[#0b0c10] text-neutral-300 font-sans select-none">
         <div className="p-4 border-b border-[#1f2937] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Info className="w-4 h-4 text-indigo-400" />
-            <h3 className="font-semibold text-white text-sm">Session Statistics</h3>
+            <h3 className="font-semibold text-white text-xs tracking-wide uppercase font-mono">📊 Session Inspector</h3>
           </div>
           <button 
             onClick={handleClose}
