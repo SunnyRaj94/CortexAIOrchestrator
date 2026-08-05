@@ -56,7 +56,6 @@ class SandboxedAgentExecutor:
         # Setup session persistence
         self.session_manager = SQLiteSessionManager()
 
-
     async def run_stream(
         self, conversation_id: str, user_input: str = None
     ) -> AsyncGenerator[str, None]:
@@ -227,212 +226,78 @@ class SandboxedAgentExecutor:
                                 }
                             )
                             continue
-                    # ──────────────────────────────────────────────────────
-
-                    messages.append(HumanMessage(content=current_input))
-
-                    # Generate stable event ID for LLM stream
-                    response_evt_id = f"evt_response_{uuid.uuid4().hex[:12]}"
-                    full_content = ""
-                    full_chunk = None
-
-                    logger.debug(
-                        f"[executor:loop] Starting LLM astream | conversation_id={conversation_id!r} | response_evt_id={response_evt_id}"
+                    # ── Phase 1: Planning ──────────────────────────────────────────
+                    await event_queue.put(
+                        {
+                            "event_type": "planner_started",
+                            "status": "running",
+                            "payload": {"query": current_input},
+                        }
                     )
-                    active_llm = (
-                        active_llm if "active_llm" in locals() else self.llm_with_tools
-                    )
-                    async for chunk in active_llm.astream(messages):
-                        full_chunk = chunk if full_chunk is None else full_chunk + chunk
+                    
+                    try:
+                        plan = await self.planner.generate_plan(current_input)
+                    except Exception as plan_err:
+                        logger.error(f"[executor:planner] Failed to generate plan: {plan_err}")
+                        await event_queue.put(
+                            {
+                                "event_type": "planner_failed",
+                                "status": "error",
+                                "payload": {"error": str(plan_err)},
+                            }
+                        )
+                        continue
 
-                        if chunk.content:
-                            full_content += chunk.content
+                    await event_queue.put(
+                        {
+                            "event_type": "plan_generated",
+                            "status": "completed",
+                            "payload": plan.model_dump(),
+                        }
+                    )
+
+                    # ── Phase 2: Execution Engine ───────────────────────────
+                    final_outputs = []
+                    async for evt in self.engine.execute_plan(plan, context={"conversation_id": conversation_id}):
+                        evt_type = evt.get("event")
+                        if evt_type == "capability_started":
                             await event_queue.put(
                                 {
-                                    "event_id": response_evt_id,
-                                    "event_type": "agent_response",
+                                    "event_type": "tool_started",
                                     "status": "running",
-                                    "payload": {"content": full_content},
+                                    "payload": {"task_id": evt.get("task_id"), "capability": evt.get("capability")},
+                                }
+                            )
+                        elif evt_type == "capability_finished":
+                            res = evt.get("result", {})
+                            final_outputs.append(str(res))
+                            await event_queue.put(
+                                {
+                                    "event_type": "tool_finished",
+                                    "status": "completed",
+                                    "payload": {"task_id": evt.get("task_id"), "result": res},
+                                }
+                            )
+                        elif evt_type == "task_failed":
+                            await event_queue.put(
+                                {
+                                    "event_type": "tool_error",
+                                    "status": "error",
+                                    "payload": {"task_id": evt.get("task_id"), "error": evt.get("error")},
                                 }
                             )
 
-                    tool_calls = (
-                        getattr(full_chunk, "tool_calls", []) if full_chunk else []
+                    # Send final merged summary response
+                    response_evt_id = f"evt_response_{uuid.uuid4().hex[:12]}"
+                    merged_content = f"Execution completed for goal: {plan.goal}\n\nOutputs:\n" + "\n".join(final_outputs)
+                    await event_queue.put(
+                        {
+                            "event_id": response_evt_id,
+                            "event_type": "agent_response",
+                            "status": "completed",
+                            "payload": {"content": merged_content},
+                        }
                     )
-                    logger.info(
-                        f"[executor:loop] LLM stream complete | conversation_id={conversation_id!r} | content_length={len(full_content)} | tool_calls={len(tool_calls)}"
-                    )
-
-                    if full_chunk:
-                        messages.append(full_chunk)
-                    else:
-                        messages.append(AIMessage(content=full_content))
-
-                    # Update status of response block to completed
-                    if full_content:
-                        await event_queue.put(
-                            {
-                                "event_id": response_evt_id,
-                                "event_type": "agent_response",
-                                "status": "completed",
-                                "payload": {"content": full_content},
-                            }
-                        )
-
-                    # Trigger tool call loops if returned by LLM
-                    if tool_calls:
-                        for tc in tool_calls:
-                            if isinstance(tc, dict):
-                                name = tc.get("name")
-                                args = tc.get("args", {})
-                                call_id = tc.get("id") or f"call_{uuid.uuid4().hex[:8]}"
-                            else:
-                                name = getattr(tc, "name", None)
-                                args = getattr(tc, "args", {})
-                                call_id = (
-                                    getattr(tc, "id", None)
-                                    or f"call_{uuid.uuid4().hex[:8]}"
-                                )
-
-                            if name:
-                                tool_evt_id = f"evt_tool_{uuid.uuid4().hex[:12]}"
-                                await event_queue.put(
-                                    {
-                                        "event_id": tool_evt_id,
-                                        "event_type": "tool_started",
-                                        "status": "running",
-                                        "payload": {"tool_name": name, "input": args},
-                                    }
-                                )
-
-                                if name in self.tools_map:
-                                    if isinstance(args, str):
-                                        try:
-                                            parsed_args = (
-                                                json.loads(args) if args.strip() else {}
-                                            )
-                                        except json.JSONDecodeError:
-                                            parsed_args = {}
-                                    elif isinstance(args, dict):
-                                        parsed_args = args
-                                    else:
-                                        parsed_args = {}
-
-                                    if name == "web_search" and not parsed_args.get(
-                                        "query"
-                                    ):
-                                        parsed_args["query"] = current_input
-
-                                    # Measure tool duration
-                                    start_time = time.time()
-
-                                    # Invoke tool (will trigger HITL wait inside tool execution)
-                                    result = await self.tools_map[name].ainvoke(
-                                        parsed_args
-                                    )
-
-                                    duration_ms = int((time.time() - start_time) * 1000)
-
-                                    # Emit transition to tool_completed sharing the same tool_evt_id
-                                    await event_queue.put(
-                                        {
-                                            "event_id": tool_evt_id,
-                                            "event_type": "tool_completed",
-                                            "status": "completed",
-                                            "payload": {
-                                                "tool_name": name,
-                                                "input": parsed_args,
-                                                "output": str(result),
-                                                "duration_ms": duration_ms,
-                                            },
-                                        }
-                                    )
-
-                                    # Retrieve potential hitl request resolution status
-                                    from agent_studio.core.hitl import hitl_manager
-
-                                    for req_id in list(
-                                        hitl_manager.pending_requests.keys()
-                                    ):
-                                        req = hitl_manager.get_request(req_id)
-                                        if (
-                                            req
-                                            and req["tool_name"] == name
-                                            and req["args"] == parsed_args
-                                        ):
-                                            await event_queue.put(
-                                                {
-                                                    "event_id": req_id,
-                                                    "event_type": "hitl_request",
-                                                    "status": (
-                                                        "completed"
-                                                        if req["approved"]
-                                                        else "failed"
-                                                    ),
-                                                    "payload": {
-                                                        "hitl_id": req_id,
-                                                        "prompt": f"Authorize execution of tool {name} with parameters: {parsed_args}",
-                                                    },
-                                                }
-                                            )
-
-                                    # Add tool output to conversation context
-                                    tool_msg = ToolMessage(
-                                        content=str(result), tool_call_id=call_id
-                                    )
-                                    messages.append(tool_msg)
-
-                                    # Run model on tool outputs (emitting final agent_response)
-                                    tool_resp_evt_id = (
-                                        f"evt_response_tool_{uuid.uuid4().hex[:12]}"
-                                    )
-                                    tool_resp_content = ""
-                                    async for (
-                                        final_chunk
-                                    ) in self.llm_with_tools.astream(messages):
-                                        if final_chunk.content:
-                                            tool_resp_content += final_chunk.content
-                                            await event_queue.put(
-                                                {
-                                                    "event_id": tool_resp_evt_id,
-                                                    "event_type": "agent_response",
-                                                    "status": "running",
-                                                    "payload": {
-                                                        "content": tool_resp_content
-                                                    },
-                                                }
-                                            )
-                                    messages.append(
-                                        AIMessage(content=tool_resp_content)
-                                    )
-
-                                    # Finalize tool response block
-                                    if tool_resp_content:
-                                        await event_queue.put(
-                                            {
-                                                "event_id": tool_resp_evt_id,
-                                                "event_type": "agent_response",
-                                                "status": "completed",
-                                                "payload": {
-                                                    "content": tool_resp_content
-                                                },
-                                            }
-                                        )
-                                else:
-                                    # Tool failed (unregistered)
-                                    await event_queue.put(
-                                        {
-                                            "event_id": tool_evt_id,
-                                            "event_type": "tool_failed",
-                                            "status": "failed",
-                                            "payload": {
-                                                "tool_name": name,
-                                                "input": args,
-                                                "error": f"Tool {name} not found",
-                                            },
-                                        }
-                                    )
-
                     await event_queue.put(
                         {
                             "event_type": "agent_finished",
@@ -440,6 +305,7 @@ class SandboxedAgentExecutor:
                             "payload": {},
                         }
                     )
+
 
             except Exception as e:
                 import traceback
