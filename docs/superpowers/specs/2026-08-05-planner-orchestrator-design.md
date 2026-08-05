@@ -13,7 +13,7 @@ This spec proposes splitting agent execution into **two distinct phases**:
 1. **Phase 1: Planning (LLM Reasoning Only)**: A dedicated `PlannerAgent` analyzes user intent, discovers available system capabilities, decomposes goals into an execution DAG, and generates a structured `ExecutionPlan`. No tools or sub-agents are executed during this phase.
 2. **Phase 2: Orchestration & Execution**: The main orchestrator (`SandboxedAgentExecutor`) executes the approved plan, handles Human-In-The-Loop (HITL) gates at both plan-level and step-level, streams real-time execution events, and invokes sub-agents, tools, MCP servers, or skills via a **Unified Capability Abstraction**.
 
-Additionally, to support scalable sub-agent growth, every sub-agent will reside in its own dedicated directory under `src/agent_studio/agents/`.
+Additionally, to support scalable sub-agent growth, every sub-agent will reside in its own dedicated directory under `src/agent_studio/agents/`. Furthermore, standard core tools (file-system management, shell/command execution, Python code execution, web search) will be built as modular `Capability` tools under `src/agent_studio/tools/`.
 
 ---
 
@@ -53,8 +53,8 @@ flowchart TD
         StepHITLCheck -- No --> ExecCap
 
         ExecCap --> CapEnum[Unified Capability]
-        CapEnum --> SubAgents[Modular Sub-Agent<br/>e.g. agents/research/agent.py]
-        CapEnum --> PythonTools[Python Tools<br/>e.g. tools/web_search.py]
+        CapEnum --> SubAgents[Modular Sub-Agents<br/>e.g. agents/research/agent.py]
+        CapEnum --> CoreTools[Built-in Tools<br/>FileSystem, Shell, PythonREPL, WebSearch]
         CapEnum --> MCPServers[MCP Servers]
         CapEnum --> CustomSkills[Skills]
 
@@ -68,7 +68,7 @@ flowchart TD
 
 ## Directory & Modular Agent Structure
 
-To support exponential growth of specialized sub-agents, each sub-agent is modularized into its own self-contained directory under `src/agent_studio/agents/`:
+To support exponential growth of specialized sub-agents and built-in system capabilities, components are modularized under `src/agent_studio/`:
 
 ```text
 src/agent_studio/
@@ -80,6 +80,12 @@ src/agent_studio/
 │   ├── tools/                   # Adapters wrapping Python tools as Capabilities
 │   ├── mcp/                     # Adapters wrapping MCP tools/servers
 │   └── skills/                  # Adapters wrapping custom skills
+├── tools/                       # Core Built-in Tools
+│   ├── __init__.py
+│   ├── web_search.py            # Web search capability
+│   ├── file_system.py           # File read/write/list/delete capability (Antigravity-like)
+│   ├── shell_executor.py        # Command execution tool with sandboxing & safety checks
+│   └── code_executor.py         # Python code execution / REPL tool
 ├── agents/                      # Specialized Agent Modules & Main Entry
 │   ├── __init__.py
 │   ├── executor.py              # Main Orchestrator / SandboxedAgentExecutor
@@ -138,7 +144,18 @@ class Capability(BaseModel):
         raise NotImplementedError
 ```
 
-### 2. Planner Schemas & Output (`src/agent_studio/agents/planner/schemas.py`)
+### 2. Core Built-in Tools (`src/agent_studio/tools/`)
+
+The following tools will be provided out-of-the-box as capabilities:
+
+1. **FileSystemTool (`file_system.py`)**: Antigravity-style file operations (`read_file`, `write_file`, `list_dir`, `delete_file`).
+2. **ShellExecutorTool (`shell_executor.py`)**: Safe command-line execution tool with timeout enforcement and output capturing. Requires HITL by default (`requires_hitl=True`).
+3. **CodeExecutorTool (`code_executor.py`)**: Isolated Python code execution engine / REPL for data processing, chart generation, or math computation.
+4. **WebSearchTool (`web_search.py`)**: Existing web search tool registered as a capability.
+
+---
+
+### 3. Planner Schemas & Output (`src/agent_studio/agents/planner/schemas.py`)
 
 ```python
 from typing import List, Dict, Any, Optional
@@ -162,11 +179,11 @@ class ExecutionPlan(BaseModel):
     expected_output: str
 ```
 
-### 3. Human-In-The-Loop (HITL) Workflow
+### 4. Human-In-The-Loop (HITL) Workflow
 
 The system supports multi-tier HITL approval:
 1. **Plan-Level HITL**: If `plan.needs_hitl` is set to `True` by the Planner, the Orchestrator emits a `hitl_request` event with the full plan DAG and awaits user response (`approved`, `modify`, `reject`).
-2. **Step-Level HITL**: During execution, if a target capability has `requires_hitl=True` or `task.requires_hitl` is set, the `ExecutionEngine` pauses before running that task, emits `hitl_request` to the user's session queue, and resumes only upon authorization.
+2. **Step-Level HITL**: During execution, if a target capability has `requires_hitl=True` (e.g. `ShellExecutorTool` or destructive file edits) or `task.requires_hitl` is set, the `ExecutionEngine` pauses before running that task, emits `hitl_request` to the user's session queue, and resumes only upon authorization.
 
 ---
 
@@ -188,8 +205,9 @@ Execution lifecycle events adhere strictly to the existing `EventEnvelope` model
 ## Implementation Plan Overview
 
 1. **Capability Layer**: Build `Capability` base class and `CapabilityRegistry`.
-2. **Modular Agents Folder**: Restructure `src/agent_studio/agents/` into modular sub-directories.
-3. **Planner Agent**: Implement non-executing reasoning LLM in `agents/planner/`.
-4. **Execution Engine & HITL Manager**: Implement DAG runner in `orchestrator/engine.py`.
-5. **Orchestrator Integration**: Refactor `SandboxedAgentExecutor` in `agents/executor.py` to drive Phase 1 and Phase 2.
-6. **Testing & Verification**: Validate end-to-end event streaming and HITL authorization loops.
+2. **Core Tools**: Implement `file_system.py`, `shell_executor.py`, `code_executor.py`, and register `web_search.py`.
+3. **Modular Agents Folder**: Restructure `src/agent_studio/agents/` into modular sub-directories.
+4. **Planner Agent**: Implement non-executing reasoning LLM in `agents/planner/`.
+5. **Execution Engine & HITL Manager**: Implement DAG runner in `orchestrator/engine.py`.
+6. **Orchestrator Integration**: Refactor `SandboxedAgentExecutor` in `agents/executor.py` to drive Phase 1 and Phase 2.
+7. **Testing & Verification**: Validate end-to-end event streaming and HITL authorization loops.
