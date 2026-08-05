@@ -31,6 +31,7 @@ export const TraceViewer: React.FC = () => {
       case 'user_message':
         return <div className="p-1 rounded bg-neutral-800 text-neutral-400"><ChevronRight className="w-3.5 h-3.5" /></div>;
       case 'agent_message':
+      case 'agent_response':
         return <div className="p-1 rounded bg-indigo-500/10 text-indigo-400"><Cpu className="w-3.5 h-3.5" /></div>;
       case 'agent_thinking':
         return <div className="p-1 rounded bg-purple-500/10 text-purple-400"><Cpu className="w-3.5 h-3.5 animate-pulse" /></div>;
@@ -54,6 +55,7 @@ export const TraceViewer: React.FC = () => {
       case 'user_message':
         return 'User Prompt';
       case 'agent_message':
+      case 'agent_response':
         return 'Agent Response';
       case 'agent_thinking':
         return 'Thinking Process';
@@ -75,13 +77,13 @@ export const TraceViewer: React.FC = () => {
   // Mock token cost calculation for premium feel
   const calculateCost = (evt: TelemetryEvent) => {
     if (evt.event_type === 'agent_thinking') {
-      const length = evt.payload?.text?.length || 0;
+      const length = (evt.payload?.text || evt.payload?.content || '').length;
       const inputTokens = Math.floor(length / 4) + 120;
       const cost = inputTokens * 0.000015;
       return { tokens: inputTokens, cost: parseFloat(cost.toFixed(6)) };
     }
-    if (evt.event_type === 'agent_message') {
-      const length = evt.payload?.content?.length || 0;
+    if (evt.event_type === 'agent_message' || evt.event_type === 'agent_response') {
+      const length = (evt.payload?.content || evt.payload?.text || evt.payload?.response || '').length;
       const outputTokens = Math.floor(length / 4) + 50;
       const cost = outputTokens * 0.000075;
       return { tokens: outputTokens, cost: parseFloat(cost.toFixed(6)) };
