@@ -2,17 +2,26 @@ import os
 from typing import Dict, Any
 from agent_studio.capabilities.base import Capability, CapabilityType
 
+
 class FileSystemTool(Capability):
     id: str = "file_system"
     name: str = "File System Tool"
     type: CapabilityType = CapabilityType.TOOL
     description: str = "Perform file operations: read, write, list, delete"
+    input_schema: Dict[str, Any] = {
+        "action": "write | read | list | delete (required)",
+        "path": "absolute or relative file path (required)",
+        "content": "string content (required for write action)"
+    }
     requires_hitl: bool = False
 
-    async def execute(self, inputs: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+
+    async def execute(
+        self, inputs: Dict[str, Any], context: Dict[str, Any]
+    ) -> Dict[str, Any]:
         action = inputs.get("action")
         path = inputs.get("path")
-        
+
         if action == "write":
             content = inputs.get("content", "")
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from agent_studio.capabilities.base import Capability
 
+
 class CapabilityRegistry:
     def __init__(self):
         self._capabilities: Dict[str, Capability] = {}
@@ -19,8 +20,10 @@ class CapabilityRegistry:
         for cap in self._capabilities.values():
             lines.append(
                 f"- ID: {cap.id} | Type: {cap.type.value} | Name: {cap.name} | "
-                f"Description: {cap.description} | Requires HITL: {cap.requires_hitl}"
+                f"Description: {cap.description} | Input Schema: {cap.input_schema} | Requires HITL: {cap.requires_hitl}"
             )
         return "\n".join(lines)
+
+
 
 capability_registry = CapabilityRegistry()
