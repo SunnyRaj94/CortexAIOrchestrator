@@ -630,6 +630,29 @@ export const api = {
     mockMcpServers.push(newServer);
     return newServer;
   },
+
+  // 8. Global Logging API: POST /api/v1/logs
+  appendLog: async (logPayload: { timestamp: string; level: string; message: string; meta?: any }): Promise<{ success: boolean; path: string }> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/logs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(logPayload),
+      });
+      if (!response.ok) throw new Error('Failed to append log');
+      return response.json();
+    }
+    const logLine = `[${logPayload.timestamp}] [${logPayload.level.toUpperCase()}] ${logPayload.message} ${logPayload.meta ? JSON.stringify(logPayload.meta) : ''}\n`;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const existing = localStorage.getItem('agent_studio_logfile') || '';
+        localStorage.setItem('agent_studio_logfile', existing + logLine);
+      }
+    } catch (e) {
+      // Fallback
+    }
+    return { success: true, path: (typeof window !== 'undefined' && (window as any).ENV?.LOG_FILE_PATH) || 'data/logs/logfile' };
+  },
 };
 
 export type ApiClient = typeof api;
