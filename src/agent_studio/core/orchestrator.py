@@ -2,7 +2,12 @@ import asyncio
 from typing import Dict, Any
 from langgraph.graph import StateGraph, END
 from agent_studio.models.graph_state import GraphState, NodeResult
-from agent_studio.core.slash_router import is_slash_command, parse_slash_command, execute_slash_command
+from agent_studio.core.slash_router import (
+    is_slash_command,
+    parse_slash_command,
+    execute_slash_command,
+)
+
 
 async def router_node(state: GraphState) -> GraphState:
     text = state["user_input"]
@@ -21,13 +26,20 @@ async def router_node(state: GraphState) -> GraphState:
         state["is_slash_command"] = False
     return state
 
+
 async def planner_node(state: GraphState) -> GraphState:
     if state["is_slash_command"]:
         return state
     state["plan"] = [
-        {"step_id": "1", "target_node": "web_search", "payload": {"query": state["user_input"]}, "dependencies": []}
+        {
+            "step_id": "1",
+            "target_node": "web_search",
+            "payload": {"query": state["user_input"]},
+            "dependencies": [],
+        }
     ]
     return state
+
 
 async def execution_node(state: GraphState) -> GraphState:
     if state["is_slash_command"]:
@@ -36,19 +48,26 @@ async def execution_node(state: GraphState) -> GraphState:
         "node_id": "web_search",
         "status": "success",
         "data": "Search results for query",
-        "error_message": None
+        "error_message": None,
     }
     return state
+
 
 async def merge_node(state: GraphState) -> GraphState:
     if state["is_slash_command"]:
         return state
-    outputs = [f"{k}: {v['data']}" for k, v in state["node_outputs"].items() if v["status"] == "success"]
+    outputs = [
+        f"{k}: {v['data']}"
+        for k, v in state["node_outputs"].items()
+        if v["status"] == "success"
+    ]
     state["merged_response"] = "\n".join(outputs)
     return state
 
+
 def should_skip_planning(state: GraphState) -> str:
     return "end" if state["is_slash_command"] else "planner"
+
 
 def build_global_agent_graph():
     builder = StateGraph(GraphState)
@@ -59,15 +78,14 @@ def build_global_agent_graph():
 
     builder.set_entry_point("router")
     builder.add_conditional_edges(
-        "router",
-        should_skip_planning,
-        {"end": END, "planner": "planner"}
+        "router", should_skip_planning, {"end": END, "planner": "planner"}
     )
     builder.add_edge("planner", "execution")
     builder.add_edge("execution", "merge")
     builder.add_edge("merge", END)
 
     return builder.compile()
+
 
 async def run_orchestrator(user_input: str) -> GraphState:
     graph = build_global_agent_graph()
@@ -79,6 +97,6 @@ async def run_orchestrator(user_input: str) -> GraphState:
         "plan": [],
         "node_outputs": {},
         "merged_response": "",
-        "errors": []
+        "errors": [],
     }
     return await graph.ainvoke(initial_state)

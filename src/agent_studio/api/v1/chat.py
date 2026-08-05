@@ -151,8 +151,10 @@ class ChatCompletionMessage(BaseModel):
     role: str
     content: str
 
+
 class ChatCompletionRequest(BaseModel):
     messages: list[ChatCompletionMessage]
+
 
 @router.post("/chat/completions")
 async def chat_completions(request: ChatCompletionRequest):
@@ -167,12 +169,8 @@ async def chat_completions(request: ChatCompletionRequest):
         "choices": [
             {
                 "index": 0,
-                "message": {
-                    "role": "assistant",
-                    "content": result["merged_response"]
-                },
-                "finish_reason": "stop"
+                "message": {"role": "assistant", "content": result["merged_response"]},
+                "finish_reason": "stop",
             }
-        ]
+        ],
     }
-

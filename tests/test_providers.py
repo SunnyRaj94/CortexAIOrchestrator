@@ -71,4 +71,3 @@ async def test_sqlite_session_update_event():
 
     if os.path.exists(db_file):
         os.remove(db_file)
-
