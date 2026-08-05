@@ -14,6 +14,14 @@ from agent_studio.core.logging import logger
 from agent_studio.core.slash_commands import slash_registry
 
 
+from agent_studio.agents.planner.agent import PlannerAgent
+from agent_studio.orchestrator.engine import ExecutionEngine
+from agent_studio.capabilities.registry import capability_registry
+from agent_studio.tools.file_system import FileSystemTool
+from agent_studio.tools.shell_executor import ShellExecutorTool
+from agent_studio.tools.code_executor import CodeExecutorTool
+
+
 class SandboxedAgentExecutor:
     def __init__(self, agent_config: Dict[str, Any]):
         self.config = agent_config["agent"]
@@ -28,13 +36,26 @@ class SandboxedAgentExecutor:
             temperature=model_cfg.get("temperature", 0.0),
         )
 
-        # Setup tools
+        # Setup tools & capability registry
         self.tool = CustomWebSearchTool()
         self.tools_map = {self.tool.name: self.tool}
         self.llm_with_tools = self.llm.bind_tools([self.tool])
 
+        # Register built-in capabilities
+        capability_registry.register(FileSystemTool())
+        capability_registry.register(ShellExecutorTool())
+        capability_registry.register(CodeExecutorTool())
+
+        # Setup Phase 1 Planner & Phase 2 Orchestrator Engine
+        self.planner = PlannerAgent(
+            model_id=model_cfg.get("model_id", "gpt-4o-mini"),
+            temperature=model_cfg.get("temperature", 0.0),
+        )
+        self.engine = ExecutionEngine()
+
         # Setup session persistence
         self.session_manager = SQLiteSessionManager()
+
 
     async def run_stream(
         self, conversation_id: str, user_input: str = None
