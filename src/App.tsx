@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ChatView } from './components/ChatView';
 import { InspectorPanel } from './components/InspectorPanel';
@@ -13,11 +13,17 @@ const App: React.FC = () => {
     activeConversationId, 
     loadStaticEvents,
     selectedEventId,
-    activeOverlayPanel,
-    setActiveOverlayPanel
+    activeOverlayPanel
   } = useAppStore();
 
   const { currentUser, loadStoredUser } = useUserStore();
+
+  // Layout width and collapse state
+  const [sidebarWidth, setSidebarWidth] = useState(280);
+  const [inspectorWidth, setInspectorWidth] = useState(380);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isDraggingLeft, setIsDraggingLeft] = useState(false);
+  const [isDraggingRight, setIsDraggingRight] = useState(false);
 
   // Load stored user session on mount
   useEffect(() => {
@@ -42,57 +48,109 @@ const App: React.FC = () => {
   const isInspectorOpen = activeOverlayPanel === 'inspector' || selectedEventId !== null;
   const isTraceOpen = activeOverlayPanel === 'trace';
 
-  // Toggle active overlay panels exclusively
   const showTrace = isTraceOpen && !selectedEventId;
   const showInspector = isInspectorOpen;
   const isRightPanelOpen = showTrace || showInspector;
+
+  // Drag handles for left panel
+  const handleLeftMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDraggingLeft(true);
+  };
+
+  // Drag handles for right panel
+  const handleRightMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDraggingRight(true);
+  };
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (isDraggingLeft) {
+      const newWidth = Math.min(Math.max(e.clientX, 220), 420);
+      setSidebarWidth(newWidth);
+    } else if (isDraggingRight) {
+      const newWidth = Math.min(Math.max(window.innerWidth - e.clientX, 300), 600);
+      setInspectorWidth(newWidth);
+    }
+  }, [isDraggingLeft, isDraggingRight]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsDraggingLeft(false);
+    setIsDraggingRight(false);
+  }, []);
+
+  useEffect(() => {
+    if (isDraggingLeft || isDraggingRight) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'col-resize';
+    } else {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    }
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDraggingLeft, isDraggingRight, handleMouseMove, handleMouseUp]);
 
   if (!currentUser) {
     return <LoginScreen />;
   }
 
+  const effectiveSidebarWidth = isSidebarCollapsed ? 0 : sidebarWidth;
+
   return (
-    <div className={`grid ${isRightPanelOpen ? 'grid-cols-[280px_1fr_384px]' : 'grid-cols-[280px_1fr]'} h-screen w-screen overflow-hidden bg-[#0b0c10] text-neutral-300 font-sans`}>
+    <div className="flex h-screen w-screen overflow-hidden bg-[#0b0c10] text-neutral-300 font-sans relative">
       {/* 1. Sidebar - Left Area */}
-      <Sidebar />
+      <div 
+        style={{ width: `${effectiveSidebarWidth}px` }} 
+        className={`h-full flex-shrink-0 transition-all duration-150 relative overflow-hidden ${isSidebarCollapsed ? 'w-0 border-none' : 'border-r border-[#1f2937]'}`}
+      >
+        <Sidebar 
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
+        />
+      </div>
 
-      {/* 2. Main Chat View - Center Area */}
-      <main className="flex-1 flex flex-col min-w-0 h-full relative">
-        <ChatView />
-      </main>
-
-      {/* 3. Exclusive Right Drawer Panel */}
-      {(showTrace || showInspector) && (
-        <div className="h-full flex-shrink-0 animate-fade-in border-l border-[#1f2937]">
-          {showInspector ? <InspectorPanel /> : <TraceViewer />}
-        </div>
+      {/* Left Resizer Drag Handle */}
+      {!isSidebarCollapsed && (
+        <div 
+          onMouseDown={handleLeftMouseDown}
+          onDoubleClick={() => setSidebarWidth(280)}
+          className="w-1.5 hover:w-2 -ml-1 z-30 cursor-col-resize hover:bg-indigo-500/50 active:bg-indigo-500 transition-all h-full"
+          title="Drag to resize sidebar • Double-click to reset"
+        />
       )}
 
-      {/* Quick panel overlay trigger buttons */}
-      {activeConversationId && (
-        <div className="absolute right-4 bottom-20 flex flex-col gap-2 z-40">
-          {!showInspector && (
-            <button
-              onClick={() => {
-                setActiveOverlayPanel('inspector');
-              }}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white p-3 rounded-full shadow-lg shadow-indigo-500/20 transition-all hover:scale-105"
-              title="Open Session Inspector"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-panel-right"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
-            </button>
-          )}
-          {!showTrace && (
-            <button
-              onClick={() => {
-                setActiveOverlayPanel('trace');
-              }}
-              className="bg-purple-600 hover:bg-purple-500 text-white p-3 rounded-full shadow-lg shadow-purple-500/20 transition-all hover:scale-105"
-              title="Open Execution Tracer"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-terminal"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-            </button>
-          )}
+      {/* 2. Main Workspace View - Center Area */}
+      <main className="flex-1 flex flex-col min-w-[400px] h-full relative overflow-hidden">
+        <ChatView 
+          isSidebarCollapsed={isSidebarCollapsed}
+          onToggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        />
+      </main>
+
+      {/* Right Resizer Drag Handle */}
+      {isRightPanelOpen && (
+        <div 
+          onMouseDown={handleRightMouseDown}
+          onDoubleClick={() => setInspectorWidth(380)}
+          className="w-1.5 hover:w-2 -mr-1 z-30 cursor-col-resize hover:bg-indigo-500/50 active:bg-indigo-500 transition-all h-full"
+          title="Drag to resize inspector • Double-click to reset"
+        />
+      )}
+
+      {/* 3. Exclusive Right Drawer Panel */}
+      {isRightPanelOpen && (
+        <div 
+          style={{ width: `${inspectorWidth}px` }}
+          className="h-full flex-shrink-0 animate-fade-in border-l border-[#1f2937] relative overflow-hidden"
+        >
+          {showInspector ? <InspectorPanel /> : <TraceViewer />}
         </div>
       )}
     </div>

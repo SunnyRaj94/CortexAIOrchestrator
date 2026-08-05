@@ -1,21 +1,29 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { useUserStore } from '../store/userStore';
+import { SidebarProfileMenu } from './SidebarProfileMenu';
 import { 
   MessageSquare, 
   Trash2, 
   Plus, 
   Radio, 
   Zap, 
-  Cpu, 
-  Terminal, 
   GitBranch, 
   Sparkles,
   AlertCircle,
-  LogOut
+  Search,
+  PanelLeftClose,
+  Settings,
+  ChevronDown,
+  Plug
 } from 'lucide-react';
 
-export const Sidebar: React.FC = () => {
+interface SidebarProps {
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse }) => {
   const { 
     conversations, 
     activeConversationId, 
@@ -27,8 +35,12 @@ export const Sidebar: React.FC = () => {
     apiError
   } = useAppStore();
 
+  const { currentUser } = useUserStore();
+
+  const [searchQuery, setSearchQuery] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [isTriggersOpen, setIsTriggersOpen] = useState(false);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +49,6 @@ export const Sidebar: React.FC = () => {
       const newConv = await createConversation(newTitle.trim());
       setNewTitle('');
       setIsCreating(false);
-      // Load events for the newly created conversation
       loadStaticEvents(newConv.id);
     } catch (err) {
       console.error('Failed to create conversation:', err);
@@ -51,180 +62,193 @@ export const Sidebar: React.FC = () => {
 
   const isMockMode = !(window as any).ENV?.API_BASE_URL || (window as any).ENV.API_BASE_URL === 'mock';
 
-  // Mock Active Triggers for premium simulator feel
+  // Filter conversations
+  const filteredConversations = conversations.filter(conv => 
+    conv.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const mockTriggers = [
     { name: 'Git Commit Hook', status: 'Active', icon: GitBranch, color: 'text-emerald-400 bg-emerald-400/10' },
     { name: 'SSE Event Stream', status: 'Listening', icon: Radio, color: 'text-blue-400 bg-blue-400/10' },
     { name: 'Webhook Port 8080', status: 'Active', icon: Zap, color: 'text-amber-400 bg-amber-400/10' },
-    { name: 'Auto-Runner Agent', status: 'Idle', icon: Cpu, color: 'text-neutral-400 bg-neutral-400/10' },
   ];
 
+  if (isCollapsed) return null;
+
   return (
-    <aside className="w-80 flex flex-col h-full bg-[#0b0c10] border-r border-[#1f2937] text-neutral-300 font-sans select-none">
+    <aside className="w-full flex flex-col h-full bg-[#0b0c10] text-neutral-300 font-sans select-none">
       {/* Brand Header */}
-      <div className="p-4 border-b border-[#1f2937] flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="bg-gradient-to-tr from-purple-600 to-indigo-600 p-1.5 rounded-lg text-white shadow-lg shadow-indigo-500/20">
-            <Sparkles className="w-5 h-5 animate-pulse" />
+      <div className="p-3 border-b border-[#1f2937] flex items-center justify-between">
+        <div className="flex items-center gap-2 min-w-0">
+          <button 
+            onClick={onToggleCollapse} 
+            className="p-1.5 rounded-lg hover:bg-[#171A21] text-neutral-400 hover:text-white transition-colors"
+            title="Collapse Sidebar"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+          <div className="bg-gradient-to-tr from-purple-600 to-indigo-600 p-1.5 rounded-lg text-white shadow-lg shadow-indigo-500/20 flex-shrink-0">
+            <Sparkles className="w-4 h-4 animate-pulse" />
           </div>
-          <div>
-            <h1 className="font-bold text-white tracking-wide text-sm">Agent Studio</h1>
-            <p className="text-[10px] text-neutral-500 font-mono">CONSOLE v1.0.0</p>
+          <div className="truncate">
+            <h1 className="font-bold text-white tracking-wide text-xs">Agent Studio</h1>
+            <p className="text-[9px] text-neutral-500 font-mono">CONSOLE v1.0.0</p>
           </div>
         </div>
-        {isMockMode ? (
-          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-mono">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            MOCK RUNTIME
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-mono">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-            LIVE RUNTIME
-          </div>
-        )}
+
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {isMockMode ? (
+            <div className="px-1.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[9px] font-mono">
+              MOCK
+            </div>
+          ) : (
+            <div className="px-1.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] font-mono">
+              LIVE
+            </div>
+          )}
+          <button className="p-1.5 rounded-lg hover:bg-[#171A21] text-neutral-400 hover:text-white transition-colors" title="Quick Settings">
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {apiError && (
-        <div className="mx-3 mt-3 p-3 bg-red-950/20 border border-red-900/30 rounded-lg flex items-start gap-2 text-xs text-red-400 font-sans">
+        <div className="mx-3 mt-3 p-2.5 bg-red-950/20 border border-red-900/30 rounded-lg flex items-start gap-2 text-xs text-red-400 font-sans">
           <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 animate-bounce" />
           <div>
-            <div className="font-semibold">Backend Connection Failed</div>
+            <div className="font-semibold">Backend Offline</div>
             <div className="text-[10px] text-red-500/80 mt-0.5 leading-relaxed">{apiError}</div>
           </div>
         </div>
       )}
 
-      {/* Conversations Section */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-4">
-        <div>
-          <div className="flex items-center justify-between px-2 mb-2 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
-            <span>Conversations</span>
-            <button 
-              onClick={() => setIsCreating(!isCreating)}
-              className="text-neutral-400 hover:text-white transition-colors"
-              title="New Conversation"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
+      {/* Main Content Area */}
+      <div className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-3">
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search conversations..."
+            className="w-full bg-[#111318] border border-[#2B2F38] rounded-lg pl-8 pr-3 py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-indigo-500/60 transition-all font-sans"
+          />
+        </div>
+
+        {/* New Chat Button */}
+        <button
+          onClick={() => setIsCreating(!isCreating)}
+          className="w-full bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg py-2 px-3 text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20 transition-all active:scale-[0.98]"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New Chat</span>
+        </button>
+
+        {isCreating && (
+          <form onSubmit={handleCreate} className="px-1">
+            <input
+              type="text"
+              autoFocus
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Conversation title..."
+              className="w-full bg-[#171A21] border border-[#2B2F38] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500 transition-all font-sans placeholder-neutral-600"
+            />
+          </form>
+        )}
+
+        {/* Conversations List */}
+        <div className="space-y-1">
+          <div className="px-2 py-1 text-[10px] font-semibold text-neutral-500 uppercase tracking-wider flex items-center justify-between">
+            <span>Recent Conversations</span>
+            <span className="text-neutral-600 font-mono text-[9px]">{filteredConversations.length}</span>
           </div>
 
-          {isCreating && (
-            <form onSubmit={handleCreate} className="mb-3 px-2">
-              <input
-                type="text"
-                autoFocus
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Conversation title..."
-                className="w-full bg-[#1a1c23] border border-[#374151] rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500 transition-all font-sans placeholder-neutral-600"
-              />
-            </form>
-          )}
-
           {isLoadingConversations ? (
-            <div className="p-4 text-center text-xs text-neutral-500 font-mono animate-pulse">
+            <div className="p-3 text-center text-xs text-neutral-500 font-mono animate-pulse">
               Loading workspaces...
             </div>
-          ) : conversations.length === 0 ? (
-            <div className="p-4 text-center text-xs text-neutral-500 border border-dashed border-[#1f2937] rounded-lg">
-              No conversations found. Create one to begin.
+          ) : filteredConversations.length === 0 ? (
+            <div className="p-3 text-center text-xs text-neutral-500 border border-dashed border-[#2B2F38] rounded-lg">
+              No conversations found.
             </div>
           ) : (
-            <div className="space-y-1">
-              {conversations.map((conv) => {
-                const isActive = activeConversationId === conv.id;
-                return (
-                  <div
-                    key={conv.id}
-                    onClick={() => handleSelect(conv.id)}
-                    className={`group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-all duration-150 ${
-                      isActive 
-                        ? 'bg-indigo-600/15 border border-indigo-500/30 text-white font-medium shadow-inner' 
-                        : 'border border-transparent hover:bg-neutral-800/40 text-neutral-400 hover:text-neutral-200'
-                    }`}
+            filteredConversations.map((conv) => {
+              const isActive = activeConversationId === conv.id;
+              return (
+                <div
+                  key={conv.id}
+                  onClick={() => handleSelect(conv.id)}
+                  className={`group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-all duration-150 ${
+                    isActive 
+                      ? 'bg-indigo-600/15 border border-indigo-500/30 text-white font-medium shadow-inner' 
+                      : 'border border-transparent hover:bg-[#171A21] text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 overflow-hidden flex-grow min-w-0 pr-2">
+                    <MessageSquare className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-indigo-400' : 'text-neutral-500'}`} />
+                    <span className="text-xs truncate">{conv.title}</span>
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm('Delete this conversation?')) {
+                        deleteConversation(conv.id);
+                      }
+                    }}
+                    className="text-neutral-500 hover:text-red-400 transition-all duration-150 p-1 rounded hover:bg-neutral-800 flex-shrink-0 opacity-0 group-hover:opacity-100"
+                    title="Delete Conversation"
                   >
-                    <div className="flex items-center gap-2.5 overflow-hidden flex-grow min-w-0 pr-2">
-                      <MessageSquare className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-indigo-400' : 'text-neutral-500'}`} />
-                      <span className="text-xs truncate">{conv.title}</span>
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Integrations & Triggers Rail */}
+        <div className="mt-auto pt-2 border-t border-[#1f2937] space-y-1">
+          <button
+            onClick={() => setIsTriggersOpen(!isTriggersOpen)}
+            className="w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs text-neutral-400 hover:text-white hover:bg-[#171A21] transition-colors"
+          >
+            <div className="flex items-center gap-2">
+              <Plug className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="font-medium text-xs">Integrations & Triggers</span>
+            </div>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isTriggersOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          {isTriggersOpen && (
+            <div className="space-y-1.5 pl-2 pt-1">
+              {mockTriggers.map((trigger) => {
+                const Icon = trigger.icon;
+                return (
+                  <div 
+                    key={trigger.name} 
+                    className="flex items-center justify-between p-2 rounded-lg bg-[#111318] border border-[#2B2F38] text-xs"
+                  >
+                    <div className="flex items-center gap-2 overflow-hidden">
+                      <Icon className="w-3.5 h-3.5 text-neutral-400 flex-shrink-0" />
+                      <span className="text-neutral-300 truncate text-[11px]">{trigger.name}</span>
                     </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (confirm('Delete this conversation?')) {
-                          deleteConversation(conv.id);
-                        }
-                      }}
-                      className="text-neutral-400 hover:text-red-400 transition-all duration-150 p-1 rounded hover:bg-neutral-800/80 flex-shrink-0"
-                      title="Delete Conversation"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold ${trigger.color}`}>
+                      {trigger.status}
+                    </span>
                   </div>
                 );
               })}
             </div>
           )}
         </div>
+      </div>
 
-        {/* System & Active Triggers Section */}
-        <div className="mt-auto">
-          <div className="px-2 mb-2 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider flex items-center gap-1">
-            <Terminal className="w-3 h-3 text-indigo-400" />
-            <span>Active Triggers</span>
-          </div>
-          <div className="space-y-2 mb-4">
-            {mockTriggers.map((trigger) => {
-              const Icon = trigger.icon;
-              return (
-                <div 
-                  key={trigger.name} 
-                  className="flex items-center justify-between p-2 rounded-lg bg-[#111318]/50 border border-[#1f2937] text-xs"
-                >
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <Icon className="w-3.5 h-3.5 text-neutral-500 flex-shrink-0" />
-                    <span className="text-neutral-400 truncate">{trigger.name}</span>
-                  </div>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${trigger.color}`}>
-                    {trigger.status}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* User Profile & Logout */}
-          <UserBadge />
-        </div>
+      {/* User Profile Bottom Bar */}
+      <div className="p-3 border-t border-[#1f2937]">
+        <SidebarProfileMenu userName={currentUser?.user_name || 'Sunny'} />
       </div>
     </aside>
   );
 };
-
-const UserBadge: React.FC = () => {
-  const { currentUser, logout } = useUserStore();
-
-  if (!currentUser) return null;
-
-  return (
-    <div className="pt-3 border-t border-[#1f2937] flex items-center justify-between">
-      <div className="flex items-center gap-2.5 overflow-hidden">
-        <div className="w-8 h-8 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 font-bold text-xs flex items-center justify-center flex-shrink-0">
-          {(currentUser.user_name || 'U').charAt(0).toUpperCase()}
-        </div>
-        <div className="overflow-hidden">
-          <div className="text-xs font-semibold text-white truncate">{currentUser.user_name || 'User'}</div>
-          <div className="text-[10px] text-neutral-400 truncate">{currentUser.email}</div>
-        </div>
-      </div>
-      <button
-        onClick={() => logout()}
-        className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-neutral-800 rounded-lg transition-colors text-xs flex-shrink-0"
-        title="Logout / Switch User"
-      >
-        <LogOut className="w-4 h-4" />
-      </button>
-    </div>
-  );
-};
-

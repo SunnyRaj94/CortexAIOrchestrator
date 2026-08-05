@@ -4,6 +4,8 @@ import { useUserStore } from '../store/userStore';
 import { api } from '../services/api';
 import { TelemetryEvent } from '../services/types';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { HeaderNav } from './HeaderNav';
+import { StatusBar } from './StatusBar';
 import { 
   Send, 
   Paperclip, 
@@ -16,16 +18,22 @@ import {
   X,
   UploadCloud,
   CheckCircle,
-  CheckCircle2,
-  Play
+  CheckCircle2
 } from 'lucide-react';
 
-export const ChatView: React.FC = () => {
+interface ChatViewProps {
+  isSidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
+}
+
+export const ChatView: React.FC<ChatViewProps> = ({
+  isSidebarCollapsed,
+  onToggleSidebar
+}) => {
   const { 
     events, 
     activeConversationId, 
     addEvent, 
-    isStreaming, 
     setStreaming, 
     submitHitlResponse,
     setSelectedEventId,
@@ -276,30 +284,11 @@ export const ChatView: React.FC = () => {
       className="flex-grow flex flex-col h-full max-h-screen overflow-hidden bg-[#0f111a] relative"
       onDragOver={handleDragOver}
     >
-      {/* Top Banner */}
-      <div className="h-14 border-b border-[#1f2937] flex items-center justify-between px-6 bg-[#0b0c10]/80 backdrop-blur z-10">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Execution Sandbox</h2>
-          <p className="text-[10px] text-neutral-500 font-mono">ACTIVE CONVERSATION: {activeConversationId}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {isMockMode && events.length > 0 && !isStreaming && (
-            <button
-              onClick={() => triggerSimulationRun()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors shadow-lg shadow-indigo-500/10"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              Simulate Run
-            </button>
-          )}
-          {isStreaming && (
-            <div className="flex items-center gap-2 text-indigo-400 text-xs font-mono">
-              <span className="w-2 h-2 rounded-full bg-indigo-500 animate-ping" />
-              Agent Streaming...
-            </div>
-          )}
-        </div>
-      </div>
+      {/* Header Navigation */}
+      <HeaderNav 
+        isSidebarCollapsed={isSidebarCollapsed}
+        onToggleSidebar={onToggleSidebar}
+      />
 
       {/* Drag and Drop Full Screen Overlay */}
       {isDragging && (
@@ -680,6 +669,9 @@ export const ChatView: React.FC = () => {
           </div>
         </form>
       </div>
+
+      {/* Global Telemetry Status Bar */}
+      <StatusBar />
     </div>
   );
 };
