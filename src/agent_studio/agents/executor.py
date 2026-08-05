@@ -17,6 +17,7 @@ from agent_studio.core.slash_commands import slash_registry
 from agent_studio.agents.planner.agent import PlannerAgent
 from agent_studio.orchestrator.engine import ExecutionEngine
 from agent_studio.tools import register_all_builtins
+from agent_studio.agents import register_all_agents
 
 
 class SandboxedAgentExecutor:
@@ -33,8 +34,9 @@ class SandboxedAgentExecutor:
             temperature=model_cfg.get("temperature", 0.0),
         )
 
-        # Auto-register all built-in capabilities
+        # Auto-register all built-in tool and sub-agent capabilities
         register_all_builtins()
+        register_all_agents()
 
         # Setup Phase 1 Planner & Phase 2 Orchestrator Engine
         self.planner = PlannerAgent(
@@ -45,6 +47,7 @@ class SandboxedAgentExecutor:
 
         # Setup session persistence
         self.session_manager = SQLiteSessionManager()
+
 
 
     async def run_stream(
