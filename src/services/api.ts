@@ -213,7 +213,13 @@ export const api = {
     if (!isMock()) {
       const response = await fetch(`${getBaseUrl()}/api/v1/conversations`);
       if (!response.ok) throw new Error('Failed to fetch conversations');
-      return response.json();
+      const rawData = await response.json();
+      const list = Array.isArray(rawData) ? rawData : (rawData?.conversations || rawData?.items || []);
+      return list.map((item: any) => ({
+        ...item,
+        id: item.id || item.conversation_id || item.session_id,
+        title: item.title || item.name || item.conversation_name || item.id || item.conversation_id || 'Untitled Conversation'
+      }));
     }
     await new Promise((res) => setTimeout(res, 50));
     return [...mockConversations];
