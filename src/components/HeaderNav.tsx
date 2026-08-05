@@ -7,18 +7,24 @@ import {
   PanelRight, 
   Terminal,
   Edit2,
-  Check
+  Check,
+  Command,
+  Settings
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 
 interface HeaderNavProps {
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
+  onOpenCommandPalette?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const HeaderNav: React.FC<HeaderNavProps> = ({ 
   isSidebarCollapsed, 
-  onToggleSidebar 
+  onToggleSidebar,
+  onOpenCommandPalette,
+  onOpenSettings
 }) => {
   const { 
     conversations, 
@@ -92,7 +98,24 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       </div>
 
       {/* Right Area: Telemetry Counter + Inspector Panel Toggles */}
-      <div className="flex items-center gap-3 flex-shrink-0">
+      <div className="flex items-center gap-2 flex-shrink-0">
+        <button
+          onClick={onOpenCommandPalette}
+          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111318] border border-[#2B2F38] text-neutral-400 hover:text-white hover:border-neutral-600 text-xs font-mono transition-all"
+          title="Open Command Palette (⌘K)"
+        >
+          <Command className="w-3.5 h-3.5 text-indigo-400" />
+          <span>⌘K</span>
+        </button>
+
+        <button
+          onClick={onOpenSettings}
+          className="p-1.5 rounded-lg bg-[#111318] border border-[#2B2F38] text-neutral-400 hover:text-white hover:border-neutral-600 transition-all"
+          title="Open Settings"
+        >
+          <Settings className="w-3.5 h-3.5" />
+        </button>
+
         <div className="hidden lg:flex items-center gap-1.5 text-[11px] text-neutral-400 font-mono bg-[#111318] px-2.5 py-1 rounded-md border border-[#2B2F38]">
           <Clock className="w-3 h-3 text-amber-400" />
           <span>Runtime: 2m 13s</span>

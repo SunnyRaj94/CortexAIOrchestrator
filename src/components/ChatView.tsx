@@ -23,11 +23,15 @@ import {
 interface ChatViewProps {
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
+  onOpenCommandPalette?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const ChatView: React.FC<ChatViewProps> = ({
   isSidebarCollapsed,
-  onToggleSidebar
+  onToggleSidebar,
+  onOpenCommandPalette,
+  onOpenSettings
 }) => {
   const { 
     events, 
@@ -291,6 +295,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
       <HeaderNav 
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={onToggleSidebar}
+        onOpenCommandPalette={onOpenCommandPalette}
+        onOpenSettings={onOpenSettings}
       />
 
       {/* Drag and Drop Full Screen Overlay */}
