@@ -48,8 +48,6 @@ class SandboxedAgentExecutor:
         # Setup session persistence
         self.session_manager = SQLiteSessionManager()
 
-
-
     async def run_stream(
         self, conversation_id: str, user_input: str = None
     ) -> AsyncGenerator[str, None]:
@@ -76,22 +74,8 @@ class SandboxedAgentExecutor:
         # Register HITL callback
         event_queue = asyncio.Queue()
 
-        async def hitl_callback(request_id: str, tool_name: str, args: Dict[str, Any]):
-            await event_queue.put(
-                {
-                    "event_id": request_id,
-                    "event_type": "hitl_request",
-                    "status": "waiting_hitl",
-                    "payload": {
-                        "hitl_id": request_id,
-                        "prompt": f"Authorize execution of tool {tool_name} with parameters: {args}",
-                    },
-                }
-            )
-
-        self.tool.event_callback = hitl_callback
-
         messages = [SystemMessage(content=self.system_prompt)]
+
 
         # Get conversation queue
         user_msg_queue = session_queue_manager.get_queue(conversation_id)
@@ -228,11 +212,13 @@ class SandboxedAgentExecutor:
                             "payload": {"query": current_input},
                         }
                     )
-                    
+
                     try:
                         plan = await self.planner.generate_plan(current_input)
                     except Exception as plan_err:
-                        logger.error(f"[executor:planner] Failed to generate plan: {plan_err}")
+                        logger.error(
+                            f"[executor:planner] Failed to generate plan: {plan_err}"
+                        )
                         await event_queue.put(
                             {
                                 "event_type": "planner_failed",
@@ -252,14 +238,19 @@ class SandboxedAgentExecutor:
 
                     # ── Phase 2: Execution Engine ───────────────────────────
                     final_outputs = []
-                    async for evt in self.engine.execute_plan(plan, context={"conversation_id": conversation_id}):
+                    async for evt in self.engine.execute_plan(
+                        plan, context={"conversation_id": conversation_id}
+                    ):
                         evt_type = evt.get("event")
                         if evt_type == "capability_started":
                             await event_queue.put(
                                 {
                                     "event_type": "tool_started",
                                     "status": "running",
-                                    "payload": {"task_id": evt.get("task_id"), "capability": evt.get("capability")},
+                                    "payload": {
+                                        "task_id": evt.get("task_id"),
+                                        "capability": evt.get("capability"),
+                                    },
                                 }
                             )
                         elif evt_type == "capability_finished":
@@ -269,7 +260,10 @@ class SandboxedAgentExecutor:
                                 {
                                     "event_type": "tool_finished",
                                     "status": "completed",
-                                    "payload": {"task_id": evt.get("task_id"), "result": res},
+                                    "payload": {
+                                        "task_id": evt.get("task_id"),
+                                        "result": res,
+                                    },
                                 }
                             )
                         elif evt_type == "task_failed":
@@ -277,13 +271,19 @@ class SandboxedAgentExecutor:
                                 {
                                     "event_type": "tool_error",
                                     "status": "error",
-                                    "payload": {"task_id": evt.get("task_id"), "error": evt.get("error")},
+                                    "payload": {
+                                        "task_id": evt.get("task_id"),
+                                        "error": evt.get("error"),
+                                    },
                                 }
                             )
 
                     # Send final merged summary response
                     response_evt_id = f"evt_response_{uuid.uuid4().hex[:12]}"
-                    merged_content = f"Execution completed for goal: {plan.goal}\n\nOutputs:\n" + "\n".join(final_outputs)
+                    merged_content = (
+                        f"Execution completed for goal: {plan.goal}\n\nOutputs:\n"
+                        + "\n".join(final_outputs)
+                    )
                     await event_queue.put(
                         {
                             "event_id": response_evt_id,
@@ -299,7 +299,6 @@ class SandboxedAgentExecutor:
                             "payload": {},
                         }
                     )
-
 
             except Exception as e:
                 import traceback
