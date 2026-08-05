@@ -1,9 +1,17 @@
-import { Conversation, TelemetryEvent } from './types';
+import {
+  Conversation,
+  TelemetryEvent,
+  User,
+  UserPayload,
+  AgentInfo,
+  ToolInfo,
+  HitlRequestItem,
+  McpServerInfo,
+} from './types';
 import { initialConversations, generateMockEvents } from './mockData';
 
-// Helper to determine if we should use mock services
 const getBaseUrl = (): string => {
-  const url = window.ENV?.API_BASE_URL || 'mock';
+  const url = (typeof window !== 'undefined' && (window as any).ENV?.API_BASE_URL) || 'mock';
   return url.endsWith('/') ? url.slice(0, -1) : url;
 };
 
@@ -11,80 +19,230 @@ const isMock = (): boolean => {
   return getBaseUrl() === 'mock';
 };
 
-// In-memory mock database state for conversation persistence during development
+// In-memory mock databases
 let mockConversations: Conversation[] = [...initialConversations];
+let mockUsers: User[] = [
+  {
+    user_id: 'user_6f1c9652',
+    user_name: 'Sunny Raj',
+    email: 'sunny@example.com',
+    tenant_id: 'tenant_acme',
+    org_id: 'org_engineering',
+    role: 'admin',
+    extra: { theme: 'dark' },
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    user_id: 'user_8a9b2c3d',
+    user_name: 'Alex Rivera',
+    email: 'alex@example.com',
+    tenant_id: 'tenant_acme',
+    org_id: 'org_engineering',
+    role: 'user',
+    extra: {},
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+];
 const mockHitlResponses: Record<string, any> = {};
+let mockMcpServers: McpServerInfo[] = [
+  {
+    server_name: 'filesystem_mcp',
+    command: 'npx',
+    args: ['-y', '@modelcontextprotocol/server-filesystem', './workspace'],
+    status: 'running',
+  },
+];
 
-// Helper to generate UUIDs
 const uuid = () => Math.random().toString(36).substring(2, 15);
 
 export const api = {
+  // 1. Health Check
+  checkHealth: async () => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/health`);
+      if (!response.ok) throw new Error('Health check failed');
+      return response.json();
+    }
+    return {
+      status: 'healthy',
+      environment: 'local',
+      database_path: 'data/agent_studio.db',
+      pid: 12345,
+    };
+  },
+
+  // 2. User Management: POST /api/v1/users
+  registerUser: async (payload: {
+    user_name: string;
+    email: string;
+    tenant_id?: string;
+    org_id?: string;
+    role?: string;
+    extra?: Record<string, any>;
+  }): Promise<User> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error('Failed to register user');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 100));
+    const existing = mockUsers.find((u) => u.email === payload.email && u.is_active);
+    if (existing) {
+      return existing;
+    }
+    const newUser: User = {
+      user_id: `user_${uuid()}`,
+      user_name: payload.user_name,
+      email: payload.email,
+      tenant_id: payload.tenant_id || 'tenant_default',
+      org_id: payload.org_id,
+      role: payload.role || 'user',
+      extra: payload.extra || {},
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    mockUsers.unshift(newUser);
+    return newUser;
+  },
+
+  // GET /api/v1/users
+  getUsers: async (tenantId?: string, includeInactive = false): Promise<User[]> => {
+    if (!isMock()) {
+      const query = new URLSearchParams();
+      if (tenantId) query.set('tenant_id', tenantId);
+      if (includeInactive) query.set('include_inactive', 'true');
+      const response = await fetch(`${getBaseUrl()}/api/v1/users?${query.toString()}`);
+      if (!response.ok) throw new Error('Failed to fetch users');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    return mockUsers.filter((u) => (includeInactive ? true : u.is_active));
+  },
+
+  // GET /api/v1/users/{user_id}
+  getUserById: async (userId: string): Promise<User> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/users/${userId}`);
+      if (!response.ok) throw new Error('User not found');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    const user = mockUsers.find((u) => u.user_id === userId);
+    if (!user) throw new Error('User not found');
+    return user;
+  },
+
+  // PUT /api/v1/users/{user_id}
+  updateUser: async (userId: string, payload: Partial<User>): Promise<User> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/users/${userId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error('Failed to update user');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    const index = mockUsers.findIndex((u) => u.user_id === userId);
+    if (index === -1) throw new Error('User not found');
+    mockUsers[index] = {
+      ...mockUsers[index],
+      ...payload,
+      updated_at: new Date().toISOString(),
+    };
+    return mockUsers[index];
+  },
+
+  // DELETE /api/v1/users/{user_id}
+  deleteUser: async (userId: string): Promise<{ status: string; user_id: string }> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/users/${userId}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Failed to delete user');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    const user = mockUsers.find((u) => u.user_id === userId);
+    if (user) user.is_active = false;
+    return { status: 'deleted', user_id: userId };
+  },
+
+  // 3. Conversations Management: POST /api/v1/conversations
+  createConversation: async (
+    title: string,
+    agentName: string = 'ResearchAgent',
+    userPayload?: UserPayload
+  ): Promise<Conversation> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/conversations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, agent_name: agentName, user_payload: userPayload }),
+      });
+      if (!response.ok) throw new Error('Failed to create conversation');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 100));
+    const newConv: Conversation = {
+      id: `conv_${uuid()}`,
+      conversation_id: `conv_${uuid()}`,
+      session_id: `conv_${uuid()}`,
+      title: title || 'New Conversation',
+      agent_name: agentName,
+      user_payload: userPayload,
+      created_at: new Date().toISOString(),
+      status: 'created',
+    };
+    mockConversations.unshift(newConv);
+    return newConv;
+  },
+
+  // GET /api/v1/conversations
   getConversations: async (): Promise<Conversation[]> => {
     if (!isMock()) {
       const response = await fetch(`${getBaseUrl()}/api/v1/conversations`);
       if (!response.ok) throw new Error('Failed to fetch conversations');
       return response.json();
     }
-    // Mock simulation delay
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((res) => setTimeout(res, 50));
     return [...mockConversations];
   },
 
-  createConversation: async (title: string): Promise<Conversation> => {
+  // GET /api/v1/conversations/user/{user_id}
+  getUserConversations: async (userId: string, tenantId?: string): Promise<Conversation[]> => {
     if (!isMock()) {
-      const response = await fetch(`${getBaseUrl()}/api/v1/conversations`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
-      });
-      if (!response.ok) throw new Error('Failed to create conversation');
+      const query = tenantId ? `?tenant_id=${tenantId}` : '';
+      const response = await fetch(`${getBaseUrl()}/api/v1/conversations/user/${userId}${query}`);
+      if (!response.ok) throw new Error('Failed to fetch user conversations');
       return response.json();
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const newConv: Conversation = {
-      id: `cnv_${uuid()}`,
-      title: title || 'New Conversation',
-      created_at: new Date().toISOString(),
-    };
-    mockConversations = [newConv, ...mockConversations];
-    return newConv;
+    await new Promise((res) => setTimeout(res, 50));
+    return mockConversations.filter(
+      (c) => !c.user_payload?.user_id || c.user_payload?.user_id === userId
+    );
   },
 
-  deleteConversation: async (id: string): Promise<void> => {
+  // GET /api/v1/conversations/{session_id}/events
+  getConversationEvents: async (sessionId: string): Promise<TelemetryEvent[]> => {
     if (!isMock()) {
-      const response = await fetch(`${getBaseUrl()}/api/v1/conversations/${id}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) throw new Error('Failed to delete conversation');
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    mockConversations = mockConversations.filter((c) => c.id !== id);
-  },
-
-  submitHitlResponse: async (hitlId: string, response: any): Promise<void> => {
-    if (!isMock()) {
-      const fetchResponse = await fetch(`${getBaseUrl()}/api/v1/hitl`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hitl_id: hitlId, response }),
-      });
-      if (!fetchResponse.ok) throw new Error('Failed to submit HITL response');
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    mockHitlResponses[hitlId] = response;
-  },
-
-  getConversationEvents: async (conversationId: string): Promise<TelemetryEvent[]> => {
-    if (!isMock()) {
-      const response = await fetch(`${getBaseUrl()}/api/v1/conversations/${conversationId}/events`);
+      const response = await fetch(`${getBaseUrl()}/api/v1/conversations/${sessionId}/events`);
       if (!response.ok) throw new Error('Failed to fetch events');
       return response.json();
     }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await new Promise((res) => setTimeout(res, 50));
     const matchedResponse = Object.keys(mockHitlResponses).find((key) =>
-      generateMockEvents(conversationId).some(
+      generateMockEvents(sessionId).some(
         (e) => e.event_type === 'hitl_request' && e.payload.hitl_id === key
       )
     );
@@ -92,29 +250,91 @@ export const api = {
       ? { hitl_id: matchedResponse, response: mockHitlResponses[matchedResponse] }
       : undefined;
 
-    return generateMockEvents(conversationId, hitlResponse);
+    return generateMockEvents(sessionId, hitlResponse);
   },
 
-  /**
-   * Streams telemetry events for a conversation.
-   * In a real connection, opens an EventSource/SSE connection.
-   * In mock mode, pushes events sequentially with adjustable timeout intervals.
-   */
+  // DELETE /api/v1/conversations/{session_id}
+  deleteConversation: async (sessionId: string): Promise<void> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/conversations/${sessionId}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Failed to delete conversation');
+      return;
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    mockConversations = mockConversations.filter((c) => c.id !== sessionId && c.session_id !== sessionId);
+  },
+
+  // 4. Chat & Streaming (SSE): POST /api/v1/chat/stream
+  sendStreamMessage: async (
+    conversationId: string,
+    message: string,
+    agentName: string = 'ResearchAgent',
+    userPayload?: UserPayload
+  ): Promise<{ status: string; conversation_id: string }> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          message,
+          agent_name: agentName,
+          user_payload: userPayload,
+        }),
+      });
+      if (!response.ok) throw new Error('Failed to send stream message');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    return { status: 'queued', conversation_id: conversationId };
+  },
+
+  // POST /api/v1/conversations/{conversation_id}/messages
+  postConversationMessage: async (
+    conversationId: string,
+    message: string,
+    userPayload?: UserPayload
+  ): Promise<{ status: string }> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/conversations/${conversationId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, user_payload: userPayload }),
+      });
+      if (!response.ok) throw new Error('Failed to push message');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    return { status: 'queued' };
+  },
+
+  // GET /api/v1/conversations/{conversation_id}/stream (SSE Subscriber)
   streamConversationEvents: (
     conversationId: string,
     onEvent: (event: TelemetryEvent) => void,
-    onComplete?: () => void
+    onComplete?: () => void,
+    prompt?: string,
+    agentName: string = 'ResearchAgent'
   ): (() => void) => {
     if (!isMock()) {
-      const controller = new AbortController();
-      const eventSource = new EventSource(`${getBaseUrl()}/api/v1/conversations/${conversationId}/stream`);
+      const params = new URLSearchParams();
+      if (prompt) params.set('prompt', prompt);
+      params.set('agent_name', agentName);
+      const url = `${getBaseUrl()}/api/v1/conversations/${conversationId}/stream?${params.toString()}`;
+      const eventSource = new EventSource(url);
 
       eventSource.onmessage = (event) => {
         try {
           const parsed = JSON.parse(event.data);
           onEvent(parsed);
+          if (parsed.event_type === 'agent_finished') {
+            eventSource.close();
+            if (onComplete) onComplete();
+          }
         } catch (e) {
-          console.error('Failed to parse streaming SSE event:', e);
+          console.error('Failed to parse SSE event:', e);
         }
       };
 
@@ -126,11 +346,10 @@ export const api = {
 
       return () => {
         eventSource.close();
-        controller.abort();
       };
     }
 
-    // --- Mock Simulation ---
+    // Mock mode SSE Simulation
     const matchedResponseKey = Object.keys(mockHitlResponses).find((key) =>
       generateMockEvents(conversationId).some(
         (e) => e.event_type === 'hitl_request' && e.payload.hitl_id === key
@@ -154,12 +373,10 @@ export const api = {
       onEvent(event);
       index++;
 
-      // Adjust latency based on event types for high realism (e.g. thinking takes longer)
-      let nextDelay = 800;
-      if (event.event_type === 'agent_thinking') nextDelay = 1500;
-      if (event.event_type === 'tool_started') nextDelay = 1000;
+      let nextDelay = 300;
+      if (event.event_type === 'agent_thinking') nextDelay = 500;
+      if (event.event_type === 'tool_started') nextDelay = 400;
       if (event.event_type === 'hitl_request') {
-        // Stop streaming and wait for HITL interaction
         if (onComplete) onComplete();
         return;
       }
@@ -167,15 +384,147 @@ export const api = {
       timeoutId = setTimeout(scheduleNext, nextDelay);
     };
 
-    // Begin stream
-    timeoutId = setTimeout(scheduleNext, 200);
+    timeoutId = setTimeout(scheduleNext, 100);
 
-    // Return cleanup function to cancel simulation
     return () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
+      if (timeoutId) clearTimeout(timeoutId);
     };
   },
+
+  // 5. Agents Introspection: GET /api/v1/agents
+  getAgents: async (): Promise<AgentInfo[]> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/agents`);
+      if (!response.ok) throw new Error('Failed to fetch agents');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    return [
+      {
+        name: 'ResearchAgent',
+        description: 'Responsible for search, technical web browsing, and information synthesis.',
+        model: {
+          provider: 'openai',
+          model_id: 'gemma-4-e4b',
+          temperature: 0.1,
+        },
+        sandbox: {
+          max_execution_time_seconds: 120,
+          max_tool_iterations: 10,
+        },
+      },
+      {
+        name: 'CodeAgent',
+        description: 'Specialized agent for code analysis, refactoring, and test execution.',
+        model: {
+          provider: 'openai',
+          model_id: 'gpt-4o',
+          temperature: 0.2,
+        },
+        sandbox: {
+          max_execution_time_seconds: 300,
+          max_tool_iterations: 20,
+        },
+      },
+    ];
+  },
+
+  // GET /api/v1/tools
+  getTools: async (): Promise<ToolInfo[]> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/tools`);
+      if (!response.ok) throw new Error('Failed to fetch tools');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    return [
+      { name: 'execute_sql', description: 'Executes SQL query on configured database.' },
+      { name: 'web_search', description: 'Performs live web search for recent information.' },
+      { name: 'file_read', description: 'Reads local workspace files.' },
+    ];
+  },
+
+  // 6. HITL: GET /api/v1/hitl/requests
+  getHitlRequests: async (): Promise<HitlRequestItem[]> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/hitl/requests`);
+      if (!response.ok) throw new Error('Failed to fetch HITL requests');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    return [
+      {
+        request_id: 'req_123456',
+        prompt: 'Approve execution of DROP TABLE customers on production?',
+        tool_name: 'execute_sql',
+        args: { query: 'DROP TABLE customers;' },
+        created_at: new Date().toISOString(),
+      },
+    ];
+  },
+
+  // POST /api/v1/hitl/approve
+  approveHitlRequest: async (
+    requestId: string,
+    approved: boolean
+  ): Promise<{ status: string; approved: boolean }> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/hitl/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ request_id: requestId, approved }),
+      });
+      if (!response.ok) throw new Error('Failed to submit HITL approval');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    mockHitlResponses[requestId] = { approved };
+    return { status: 'resolved', approved };
+  },
+
+  // Legacy HITL backward compatibility helper
+  submitHitlResponse: async (hitlId: string, response: any): Promise<void> => {
+    await api.approveHitlRequest(hitlId, Boolean(response?.approved ?? true));
+  },
+
+  // 7. MCP Servers: GET /api/v1/mcp/servers
+  getMcpServers: async (): Promise<McpServerInfo[]> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/mcp/servers`);
+      if (!response.ok) throw new Error('Failed to fetch MCP servers');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    return [...mockMcpServers];
+  },
+
+  // POST /api/v1/mcp/servers
+  registerMcpServer: async (payload: {
+    server_name: string;
+    command: string;
+    args: string[];
+    env?: Record<string, string>;
+  }): Promise<McpServerInfo> => {
+    if (!isMock()) {
+      const response = await fetch(`${getBaseUrl()}/api/v1/mcp/servers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error('Failed to register MCP server');
+      return response.json();
+    }
+    await new Promise((res) => setTimeout(res, 50));
+    const newServer: McpServerInfo = {
+      server_name: payload.server_name,
+      command: payload.command,
+      args: payload.args,
+      env: payload.env,
+      status: 'running',
+    };
+    mockMcpServers.push(newServer);
+    return newServer;
+  },
 };
+
 export type ApiClient = typeof api;
