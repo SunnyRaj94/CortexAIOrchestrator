@@ -33,6 +33,77 @@ interface AppState {
   submitHitlResponse: (hitlId: string, response: any) => Promise<void>;
 }
 
+function deduplicateEvents(eventsList: TelemetryEvent[]): TelemetryEvent[] {
+  const result: TelemetryEvent[] = [];
+
+  for (const evt of eventsList) {
+    // 1. Check exact event_id match
+    const existingIndex = result.findIndex((e) => e.event_id === evt.event_id);
+    if (existingIndex !== -1) {
+      result[existingIndex] = { ...result[existingIndex], ...evt };
+      continue;
+    }
+
+    // 2. Check hitl_request duplication (by hitl_id, request_id, or prompt)
+    if (evt.event_type === 'hitl_request') {
+      const hitlId = evt.payload?.hitl_id || evt.payload?.request_id;
+      const prompt = evt.payload?.prompt;
+      const matchIndex = result.findIndex(
+        (e) =>
+          e.event_type === 'hitl_request' &&
+          ((hitlId && (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)) ||
+            (prompt && e.payload?.prompt === prompt))
+      );
+      if (matchIndex !== -1) {
+        result[matchIndex] = { ...result[matchIndex], ...evt };
+        continue;
+      }
+    }
+
+    // 3. Check user_message duplication by content
+    if (evt.event_type === 'user_message' && evt.payload?.content) {
+      const matchIndex = result.findIndex(
+        (e) => e.event_type === 'user_message' && e.payload?.content === evt.payload.content
+      );
+      if (matchIndex !== -1) {
+        result[matchIndex] = { ...result[matchIndex], ...evt };
+        continue;
+      }
+    }
+
+    // 4. Check hitl_response duplication
+    if (evt.event_type === 'hitl_response') {
+      const hitlId = evt.payload?.hitl_id || evt.payload?.request_id;
+      if (hitlId) {
+        const matchIndex = result.findIndex(
+          (e) =>
+            e.event_type === 'hitl_response' &&
+            (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)
+        );
+        if (matchIndex !== -1) {
+          result[matchIndex] = { ...result[matchIndex], ...evt };
+          continue;
+        }
+      }
+    }
+
+    // 5. Check agent_finished duplication by run_id
+    if (evt.event_type === 'agent_finished' && evt.run_id) {
+      const matchIndex = result.findIndex(
+        (e) => e.event_type === 'agent_finished' && e.run_id === evt.run_id
+      );
+      if (matchIndex !== -1) {
+        result[matchIndex] = { ...result[matchIndex], ...evt };
+        continue;
+      }
+    }
+
+    result.push(evt);
+  }
+
+  return result;
+}
+
 export const useAppStore = create<AppState>((set) => ({
   conversations: [],
   activeConversationId: null,
@@ -97,8 +168,11 @@ export const useAppStore = create<AppState>((set) => ({
   loadStaticEvents: async (id: string) => {
     set({ isLoadingEvents: true });
     try {
-      const events = await api.getConversationEvents(id);
-      set({ events, isLoadingEvents: false });
+      const fetched = await api.getConversationEvents(id);
+      set((state) => ({
+        events: deduplicateEvents([...state.events, ...fetched]),
+        isLoadingEvents: false,
+      }));
     } catch (error) {
       console.error('Error loading static events:', error);
       set({ isLoadingEvents: false });
@@ -106,51 +180,9 @@ export const useAppStore = create<AppState>((set) => ({
   },
 
   addEvent: (event: TelemetryEvent) => {
-    set((state) => {
-      // Avoid duplicate event insertions by event_id
-      const existsById = state.events.some((e) => e.event_id === event.event_id);
-      if (existsById) {
-        return {
-          events: state.events.map((e) => (e.event_id === event.event_id ? event : e)),
-        };
-      }
-
-      // If user_message has identical content to an existing user_message (e.g. optimistic vs backend event)
-      if (event.event_type === 'user_message' && event.payload?.content) {
-        const existingIndex = state.events.findIndex(
-          (e) => e.event_type === 'user_message' && e.payload?.content === event.payload.content
-        );
-        if (existingIndex !== -1) {
-          const updatedEvents = [...state.events];
-          updatedEvents[existingIndex] = event;
-          return { events: updatedEvents };
-        }
-      }
-
-      // Deduplicate hitl_request events by hitl_id / request_id
-      if (event.event_type === 'hitl_request') {
-        const hitlId = event.payload?.hitl_id || event.payload?.request_id;
-        if (hitlId) {
-          const existingHitlIndex = state.events.findIndex(
-            (e) =>
-              e.event_type === 'hitl_request' &&
-              (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)
-          );
-          if (existingHitlIndex !== -1) {
-            const updatedEvents = [...state.events];
-            updatedEvents[existingHitlIndex] = {
-              ...state.events[existingHitlIndex],
-              ...event,
-            };
-            return { events: updatedEvents };
-          }
-        }
-      }
-
-      return {
-        events: [...state.events, event],
-      };
-    });
+    set((state) => ({
+      events: deduplicateEvents([...state.events, event]),
+    }));
   },
 
   setStreaming: (isStreaming: boolean) => {
@@ -172,7 +204,10 @@ export const useAppStore = create<AppState>((set) => ({
       // Find and update the hitl_request event in the local store state to signify completion
       set((state) => {
         const nextEvents = state.events.map((e) => {
-          if (e.event_type === 'hitl_request' && e.payload?.hitl_id === hitlId) {
+          if (
+            e.event_type === 'hitl_request' &&
+            (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)
+          ) {
             return { ...e, status: 'completed' as const };
           }
           return e;
@@ -189,28 +224,26 @@ export const useAppStore = create<AppState>((set) => ({
           status: 'running',
           payload: {
             hitl_id: hitlId,
+            request_id: hitlId,
             response,
           },
         };
 
         return {
-          events: [...nextEvents, hitlResponseEvent],
+          events: deduplicateEvents([...nextEvents, hitlResponseEvent]),
         };
       });
 
-      // Fallback 1: Re-fetch full event history from GET /api/v1/conversations/{id}/events
+      // Refetch full event history from GET /api/v1/conversations/{id}/events
       const currentActiveId = useAppStore.getState().activeConversationId;
       if (currentActiveId) {
         setTimeout(async () => {
           try {
             const freshEvents = await api.getConversationEvents(currentActiveId);
             if (freshEvents && freshEvents.length > 0) {
-              set((state) => {
-                const eventMap = new Map<string, TelemetryEvent>();
-                state.events.forEach((e) => eventMap.set(e.event_id, e));
-                freshEvents.forEach((e) => eventMap.set(e.event_id, e));
-                return { events: Array.from(eventMap.values()) };
-              });
+              set((state) => ({
+                events: deduplicateEvents([...state.events, ...freshEvents]),
+              }));
             }
           } catch (err) {
             console.error('Failed to refetch post-HITL events history:', err);
@@ -222,7 +255,10 @@ export const useAppStore = create<AppState>((set) => ({
       // Update the hitl_request event to failed status in local store
       set((state) => {
         const nextEvents = state.events.map((e) => {
-          if (e.event_type === 'hitl_request' && e.payload?.hitl_id === hitlId) {
+          if (
+            e.event_type === 'hitl_request' &&
+            (e.payload?.hitl_id === hitlId || e.payload?.request_id === hitlId)
+          ) {
             return { ...e, status: 'failed' as const };
           }
           return e;
