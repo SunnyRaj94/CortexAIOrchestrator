@@ -9,7 +9,6 @@ import { ExecutionTimeline } from './ExecutionTimeline';
 import { WelcomeState } from './WelcomeState';
 import { ClaudeInputBox } from './ClaudeInputBox';
 import { MarkdownRenderer } from './MarkdownRenderer';
-import { RunCard } from './RunCard';
 import { 
   Cpu, 
   User, 
@@ -529,16 +528,24 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   )}
 
                   {isSystem && (
-                    <div className="flex gap-3 max-w-3xl mr-auto w-full">
-                      <div className="w-8 h-8 rounded-full bg-indigo-900/30 border border-indigo-500/20 flex items-center justify-center text-indigo-400 flex-shrink-0">
+                    <div className="flex gap-3 max-w-full mr-auto w-full">
+                      <div className="w-7 h-7 rounded-full bg-indigo-900/30 border border-indigo-500/20 flex items-center justify-center text-indigo-400 flex-shrink-0 mt-0.5">
                         <Terminal className="w-3.5 h-3.5" />
                       </div>
-                      <div className="flex-1 bg-indigo-950/20 border border-indigo-500/10 rounded-xl px-4 py-3">
+                      <div className="flex-1 min-w-0 bg-indigo-950/20 border border-indigo-500/20 rounded-lg p-3">
                         <div className="flex items-center gap-2 mb-1.5">
                           <span className="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider font-mono">System</span>
-                          <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                          <span className="text-[10px] text-neutral-500 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
                         </div>
-                        <pre className="text-xs text-indigo-200 whitespace-pre-wrap font-mono leading-relaxed">{evt.payload?.content ?? evt.payload?.message ?? JSON.stringify(evt.payload, null, 2)}</pre>
+                        <MarkdownRenderer
+                          content={
+                            typeof evt.payload?.content === 'string'
+                              ? evt.payload.content
+                              : typeof evt.payload?.message === 'string'
+                              ? evt.payload.message
+                              : `\`\`\`json\n${JSON.stringify(evt.payload, null, 2)}\n\`\`\``
+                          }
+                        />
                       </div>
                     </div>
                   )}
