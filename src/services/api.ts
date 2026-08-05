@@ -267,6 +267,15 @@ export const api = {
   },
 
   // 4. Chat & Streaming (SSE): POST /api/v1/chat/stream
+  sendMessage: async (
+    conversationId: string,
+    message: string,
+    agentName: string = 'ResearchAgent',
+    userPayload?: UserPayload
+  ): Promise<void> => {
+    await api.sendStreamMessage(conversationId, message, agentName, userPayload);
+  },
+
   sendStreamMessage: async (
     conversationId: string,
     message: string,

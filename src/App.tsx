@@ -3,7 +3,9 @@ import { Sidebar } from './components/Sidebar';
 import { ChatView } from './components/ChatView';
 import { InspectorPanel } from './components/InspectorPanel';
 import { TraceViewer } from './components/TraceViewer';
+import { LoginScreen } from './components/LoginScreen';
 import { useAppStore } from './store/useAppStore';
+import { useUserStore } from './store/userStore';
 
 const App: React.FC = () => {
   const { 
@@ -15,10 +17,19 @@ const App: React.FC = () => {
     setActiveOverlayPanel
   } = useAppStore();
 
+  const { currentUser, loadStoredUser } = useUserStore();
+
+  // Load stored user session on mount
+  useEffect(() => {
+    loadStoredUser();
+  }, [loadStoredUser]);
+
   // Load conversations on mount
   useEffect(() => {
-    fetchConversations();
-  }, [fetchConversations]);
+    if (currentUser) {
+      fetchConversations();
+    }
+  }, [fetchConversations, currentUser]);
 
   // If a conversation becomes active, load its events
   useEffect(() => {
@@ -35,6 +46,10 @@ const App: React.FC = () => {
   const showTrace = isTraceOpen && !selectedEventId;
   const showInspector = isInspectorOpen;
   const isRightPanelOpen = showTrace || showInspector;
+
+  if (!currentUser) {
+    return <LoginScreen />;
+  }
 
   return (
     <div className={`grid ${isRightPanelOpen ? 'grid-cols-[280px_1fr_384px]' : 'grid-cols-[280px_1fr]'} h-screen w-screen overflow-hidden bg-[#0b0c10] text-neutral-300 font-sans`}>

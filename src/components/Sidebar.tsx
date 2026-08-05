@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
+import { useUserStore } from '../store/userStore';
 import { 
   MessageSquare, 
   Trash2, 
@@ -10,7 +11,8 @@ import {
   Terminal, 
   GitBranch, 
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  LogOut
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -171,7 +173,7 @@ export const Sidebar: React.FC = () => {
             <Terminal className="w-3 h-3 text-indigo-400" />
             <span>Active Triggers</span>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2 mb-4">
             {mockTriggers.map((trigger) => {
               const Icon = trigger.icon;
               return (
@@ -190,8 +192,39 @@ export const Sidebar: React.FC = () => {
               );
             })}
           </div>
+
+          {/* User Profile & Logout */}
+          <UserBadge />
         </div>
       </div>
     </aside>
   );
 };
+
+const UserBadge: React.FC = () => {
+  const { currentUser, logout } = useUserStore();
+
+  if (!currentUser) return null;
+
+  return (
+    <div className="pt-3 border-t border-[#1f2937] flex items-center justify-between">
+      <div className="flex items-center gap-2.5 overflow-hidden">
+        <div className="w-8 h-8 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 font-bold text-xs flex items-center justify-center flex-shrink-0">
+          {(currentUser.user_name || 'U').charAt(0).toUpperCase()}
+        </div>
+        <div className="overflow-hidden">
+          <div className="text-xs font-semibold text-white truncate">{currentUser.user_name || 'User'}</div>
+          <div className="text-[10px] text-neutral-400 truncate">{currentUser.email}</div>
+        </div>
+      </div>
+      <button
+        onClick={() => logout()}
+        className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-neutral-800 rounded-lg transition-colors text-xs flex-shrink-0"
+        title="Logout / Switch User"
+      >
+        <LogOut className="w-4 h-4" />
+      </button>
+    </div>
+  );
+};
+

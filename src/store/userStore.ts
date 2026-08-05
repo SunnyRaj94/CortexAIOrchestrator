@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { User, UserPayload } from '../services/types';
+import { User } from '../services/types';
 
 interface UserState {
   currentUser: User | null;

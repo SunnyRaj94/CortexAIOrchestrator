@@ -80,7 +80,9 @@ export type EventType =
   | 'hitl_request'
   | 'hitl_response'
   | 'agent_finished'
-  | 'exception';
+  | 'exception'
+  | 'system_message'
+  | 'clear_conversation';
 
 export interface TelemetryEvent {
   event_id: string;
