@@ -1,5 +1,6 @@
 from typing import Tuple, Dict, Any
 from agent_studio.models.graph_state import NodeResult
+from agent_studio.core.entity_registry import entity_registry
 
 COMMAND_GUIDES = {
     "jira": {
@@ -34,27 +35,47 @@ def parse_slash_command(text: str) -> Tuple[str, Dict[str, Any]]:
 
 
 def execute_slash_command(cmd: str, args: Dict[str, Any]) -> NodeResult:
+    # 1. Built-in hardcoded command guides
     guide = COMMAND_GUIDES.get(cmd)
-    if not guide:
+    if guide:
+        if cmd == "jira" and args.get("action") == "create" and "summary" not in args:
+            return {
+                "node_id": f"slash_{cmd}",
+                "status": "error",
+                "data": None,
+                "error_message": f"Invalid parameters for '/jira create'. Missing required flag '--summary'.\nUsage syntax: {guide['usage']}\nExamples:\n- "
+                + "\n- ".join(guide["examples"]),
+            }
+        return {
+            "node_id": f"slash_{cmd}",
+            "status": "success",
+            "data": {"result": f"Executed direct slash command /{cmd} with args {args}"},
+            "error_message": None,
+        }
+
+    # 2. Dynamic entity lookup (Agent, Tool, MCP)
+    try:
+        entity = entity_registry.lookup_entity(cmd)
+    except ValueError as ve:
         return {
             "node_id": f"slash_{cmd}",
             "status": "error",
             "data": None,
-            "error_message": f"Unknown slash command '/{cmd}'.",
+            "error_message": str(ve),
         }
 
-    if cmd == "jira" and args.get("action") == "create" and "summary" not in args:
+    if entity:
         return {
             "node_id": f"slash_{cmd}",
-            "status": "error",
-            "data": None,
-            "error_message": f"Invalid parameters for '/jira create'. Missing required flag '--summary'.\nUsage syntax: {guide['usage']}\nExamples:\n- "
-            + "\n- ".join(guide["examples"]),
+            "status": "success",
+            "data": {"result": f"Executed shortcut for {entity['type']} '{entity['name']}' with args {args}"},
+            "error_message": None,
         }
 
+    # 3. Fast-path unknown error
     return {
         "node_id": f"slash_{cmd}",
-        "status": "success",
-        "data": {"result": f"Executed direct slash command /{cmd} with args {args}"},
-        "error_message": None,
+        "status": "error",
+        "data": None,
+        "error_message": f"Unknown slash command or entity '/{cmd}'. Run `/help`, `/agents`, `/tools`, or `/mcps` to see available entities.",
     }
