@@ -1,0 +1,130 @@
+# Agent Studio Backend 🚀
+
+Universal Agent Execution & Streaming Backend for Agent Studio Console. Built with **FastAPI**, **LangChain**, **Pydantic v2**, and **aiosqlite**.
+
+---
+
+## 🌟 Overview
+
+Agent Studio Backend is an enterprise-grade agent execution system supporting real-time Server-Sent Events (SSE) streaming, Human-In-The-Loop (HITL) tool authorization, user session isolation, dynamic `/agent` slash command overrides, and SQLite persistent event logging.
+
+- **Repository**: [CortexAIOrchestrator](https://github.com/SunnyRaj94/CortexAIOrchestrator.git)
+- **Branch**: `backend`
+
+---
+
+## 🏗️ Project Architecture
+
+```
+AgentStudioBE/
+├── configs/               # Agent configuration YAML files (system prompts, tools)
+│   └── local/agents/      # Local agent configs (e.g. research_agent.yaml)
+├── data/                  # SQLite database (agent_studio.db) & runtime logs
+├── docs/                  # Technical documentation & detailed API specs
+│   └── API_DOCUMENTATION.md  # Complete API reference guide
+├── notebooks/             # Interactive Jupyter Notebook API guides
+│   └── apis/              # 01_health_check through 07_users notebooks & FRONTEND_API_GUIDE.md
+├── src/agent_studio/      # Source code
+│   ├── api/v1/            # FastAPI REST & SSE routers
+│   ├── agents/            # Sandboxed agent executor & streaming loop
+│   ├── core/              # Config, HITL manager, slash commands, logging, queues
+│   ├── interfaces/        # Session manager abstract interfaces
+│   ├── models/            # Pydantic schemas (Chat, User, HITL, Events)
+│   ├── providers/         # SQLite session & event storage
+│   └── tools/             # Built-in tools (web_search with DuckDuckGo fallback)
+└── tests/                 # Pytest test suite
+```
+
+---
+
+## 🚀 Quick Start Guide
+
+### 1. Prerequisites
+- Python 3.10+
+- `uv` (recommended) or `pip` / `venv`
+
+### 2. Environment Setup
+
+Clone the repository and set up a virtual environment:
+
+```bash
+# Using uv (Recommended)
+uv venv
+source .venv/bin/activate
+uv pip install -e .
+
+# OR using standard Python venv
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+### 3. Environment Variables
+
+Create a `.env` file in the project root (copied from `.env.example`):
+
+```bash
+cp .env.example .env
+```
+
+Ensure your `.env` contains your OpenAI / LLM API key and configuration:
+
+```env
+OPENAI_API_KEY=your_openai_api_key_here
+SQLITE_DB_PATH=data/agent_studio.db
+LOG_LEVEL=INFO
+```
+
+---
+
+## 🏃 Running the Server
+
+Start the FastAPI development server using `uvicorn`:
+
+```bash
+uvicorn agent_studio.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+The API will be available at:
+- **Base URL**: `http://localhost:8000`
+- **Swagger Interactive Docs**: `http://localhost:8000/docs`
+- **ReDoc API Specs**: `http://localhost:8000/redoc`
+
+---
+
+## 🧪 Running Tests
+
+Run the test suite using `pytest`:
+
+```bash
+# Run unit & integration tests
+.venv/bin/pytest -v
+
+# Run specific test modules
+.venv/bin/pytest tests/test_slash_agent_command.py tests/test_executor_streaming.py -v
+```
+
+---
+
+## 📚 Interactive Notebook Guides
+
+You can test every API endpoint using pre-built Jupyter notebooks located in `notebooks/apis/`:
+
+| Notebook | Topic |
+|---|---|
+| [`01_health_check.ipynb`](notebooks/apis/01_health_check.ipynb) | System Health Check |
+| [`02_conversations.ipynb`](notebooks/apis/02_conversations.ipynb) | Conversation CRUD |
+| [`03_events.ipynb`](notebooks/apis/03_events.ipynb) | Event History & Timeline |
+| [`04_chat_streaming.ipynb`](notebooks/apis/04_chat_streaming.ipynb) | SSE Chat & Input Streaming |
+| [`05_hitl_approval.ipynb`](notebooks/apis/05_hitl_approval.ipynb) | Human-In-The-Loop Authorization |
+| [`06_slash_commands.ipynb`](notebooks/apis/06_slash_commands.ipynb) | Slash Command Execution |
+| [`07_users.ipynb`](notebooks/apis/07_users.ipynb) | User Registration & Management |
+
+For frontend integration instructions, see [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) and [`notebooks/apis/FRONTEND_API_GUIDE.md`](notebooks/apis/FRONTEND_API_GUIDE.md).
+
+---
+
+## 📄 Documentation
+
+For full API specifications, JSON payloads, cURL examples, and event stream lifecycle, refer to:
+👉 **[docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)**

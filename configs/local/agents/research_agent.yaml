@@ -1,0 +1,17 @@
+agent:
+  name: "ResearchAgent"
+  description: "Responsible for search, technical web browsing, and information synthesis."
+  model:
+    provider: "openai"
+    model_id: "gemma-4-e4b"
+    temperature: 0.1
+  sandbox:
+    max_execution_time_seconds: 120
+    max_tool_iterations: 10
+    allow_file_write: false
+  tools:
+    builtins:
+      - "search_web"
+      - "view_file"
+  system_prompt: |
+    You are ResearchAgent. Your task is to investigate technical queries.

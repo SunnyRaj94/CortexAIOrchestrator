@@ -1,0 +1,9 @@
+mcp_servers:
+  filesystem_mcp:
+    transport: "stdio"
+    command: "npx"
+    args:
+      - "-y"
+      - "@modelcontextprotocol/server-filesystem"
+      - "./workspace"
+    enabled: true

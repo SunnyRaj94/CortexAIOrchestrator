@@ -1,0 +1,17 @@
+agent:
+  name: "BillingAgent"
+  description: "Handles code modifications and integration for payment flows."
+  model:
+    provider: "openai"
+    model_id: "gpt-4o"
+    temperature: 0.0
+  sandbox:
+    max_execution_time_seconds: 300
+    max_tool_iterations: 15
+    allow_file_write: true
+  tools:
+    builtins:
+      - "view_file"
+      - "write_file"
+  system_prompt: |
+    You are BillingAgent. You perform safe code edits for payment logic. Ensure unit tests pass.

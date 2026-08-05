@@ -1,0 +1,18 @@
+providers:
+  openai:
+    provider_type: "openai"
+    api_key_env_var: "OPENAI_API_KEY"
+    base_url: "http://localhost:1234/v1" # Can be updated to route through local or gateway endpoints
+    models:
+      # - id: "gpt-4o"
+      #   name: "GPT-4o"
+      #   supports_streaming: true
+      #   supports_tools: true
+      # - id: "gpt-4o-mini"
+      #   name: "GPT-4o Mini"
+      #   supports_streaming: true
+      #   supports_tools: true
+      - id: "gemma-4-e4b"
+        name: "gemma-4-e4b"
+        supports_streaming: true
+        supports_tools: true
