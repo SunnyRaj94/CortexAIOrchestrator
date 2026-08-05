@@ -37,6 +37,13 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(activeConv?.title || 'Agent Session');
 
+  // Keep local title input in sync when active conversation changes
+  React.useEffect(() => {
+    if (activeConv?.title) {
+      setTitle(activeConv.title);
+    }
+  }, [activeConv?.title, activeConversationId]);
+
   const showInspector = activeOverlayPanel === 'inspector';
   const showTrace = activeOverlayPanel === 'trace';
 
