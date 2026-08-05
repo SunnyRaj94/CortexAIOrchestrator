@@ -6,16 +6,15 @@ import { TelemetryEvent } from '../services/types';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { HeaderNav } from './HeaderNav';
 import { StatusBar } from './StatusBar';
+import { ExecutionTimeline } from './ExecutionTimeline';
+import { WelcomeState } from './WelcomeState';
+import { ClaudeInputBox } from './ClaudeInputBox';
 import { 
-  Send, 
-  Paperclip, 
   Cpu, 
   User, 
   Terminal, 
   Clock, 
   AlertCircle, 
-  FileText, 
-  X,
   UploadCloud,
   CheckCircle,
   CheckCircle2
@@ -163,17 +162,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
     );
   };
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputMessage.trim() && attachedFiles.length === 0) return;
+  const handleSendMessageWithContent = async (text: string, files: { name: string; size: string }[] = []) => {
+    if (!text.trim() && files.length === 0) return;
 
-    const messageText = inputMessage + (attachedFiles.length > 0 ? `\n\n[Attached: ${attachedFiles.map(f => f.name).join(', ')}]` : '');
+    const messageText = text + (files.length > 0 ? `\n\n[Attached: ${files.map(f => f.name).join(', ')}]` : '');
 
-    // Clear UI fields immediately
     setInputMessage('');
     setAttachedFiles([]);
 
-    // Always add local user message event so it appears instantly in the UI
     const userEvent: TelemetryEvent = {
       event_id: `evt_user_${Math.random().toString(36).substring(2, 9)}`,
       session_id: 'ses_interactive',
@@ -193,7 +189,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
       return;
     }
 
-    // Real backend POST – let the persistent SSE stream deliver the response
     try {
       await api.sendMessage(
         activeConversationId,
@@ -212,6 +207,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
       console.error('Failed to send message:', err);
     }
   };
+
+  const handleSendMessage = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    handleSendMessageWithContent(inputMessage, attachedFiles);
+  };
+
+  // Helper alias
+  if (false) { handleSendMessage(); }
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -309,19 +312,22 @@ export const ChatView: React.FC<ChatViewProps> = ({
         className="flex-1 overflow-y-auto p-6 scroll-smooth"
       >
         {events.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center text-neutral-500 py-20">
-            <Cpu className="w-12 h-12 text-neutral-600 mb-3" />
-            <p className="text-sm font-medium">No execution history loaded.</p>
-            <p className="text-xs text-neutral-600 mt-1">Type a prompt below or click "Simulate Run" to populate telemetry events.</p>
-          </div>
+          <WelcomeState 
+            onQuickAction={(text) => {
+              setInputMessage(text);
+              handleSendMessageWithContent(text);
+            }} 
+          />
         ) : (
-          <div 
-            style={{
-              height: `${rowVirtualizer.getTotalSize()}px`,
-              width: '100%',
-              position: 'relative',
-            }}
-          >
+          <div>
+            <ExecutionTimeline events={events} />
+            <div 
+              style={{
+                height: `${rowVirtualizer.getTotalSize()}px`,
+                width: '100%',
+                position: 'relative',
+              }}
+            >
             {rowVirtualizer.getVirtualItems().map((virtualItem) => {
               const evt = events[virtualItem.index];
               if (!evt) return null;
@@ -604,71 +610,26 @@ export const ChatView: React.FC<ChatViewProps> = ({
               );
             })}
           </div>
+          </div>
         )}
       </div>
 
       {/* Input Form Box Area */}
-      <div className="p-4 border-t border-[#1f2937] bg-[#0b0c10]/80 backdrop-blur z-10">
-        <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto space-y-3">
-          {attachedFiles.length > 0 && (
-            <div className="flex flex-wrap gap-2 pb-2">
-              {attachedFiles.map((file, idx) => (
-                <div 
-                  key={idx} 
-                  className="flex items-center gap-2 bg-indigo-600/10 border border-indigo-500/20 rounded-full pl-3 pr-1.5 py-1 text-xs text-indigo-300"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span className="font-medium max-w-[150px] truncate">{file.name}</span>
-                  <span className="text-[10px] text-indigo-400 font-mono">{file.size}</span>
-                  <button 
-                    type="button" 
-                    onClick={() => removeAttachedFile(idx)}
-                    className="p-0.5 rounded-full hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-200 transition-colors"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 bg-[#141620] border border-[#2d3142] rounded-xl p-2 focus-within:border-indigo-500 transition-colors shadow-inner">
-            <input 
-              type="file" 
-              ref={fileInputRef}
-              onChange={handleFileSelect}
-              multiple
-              className="hidden" 
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="p-2.5 rounded-lg text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/50 transition-colors"
-              title="Attach configuration/files"
-            >
-              <Paperclip className="w-4 h-4" />
-            </button>
-            <input
-              type="text"
-              value={inputMessage}
-              onChange={(e) => setInputMessage(e.target.value)}
-              placeholder="Send instruction or schema configuration to agent context..."
-              className="flex-1 bg-transparent border-0 text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:ring-0 px-2 font-sans"
-            />
-            <button
-              type="submit"
-              disabled={!inputMessage.trim() && attachedFiles.length === 0}
-              className="p-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-30 disabled:hover:bg-indigo-600 shadow-md shadow-indigo-500/10 flex items-center justify-center"
-            >
-              <Send className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex justify-between items-center text-[10px] text-neutral-500 font-mono px-2">
-            <span>Press Enter to send. Drag & drop files anywhere to upload.</span>
-            <span>Agent Studio Console</span>
-          </div>
-        </form>
-      </div>
+      <input 
+        type="file" 
+        ref={fileInputRef}
+        onChange={handleFileSelect}
+        multiple
+        className="hidden" 
+      />
+      <ClaudeInputBox
+        onSendMessage={(msg, files) => {
+          handleSendMessageWithContent(msg, files);
+        }}
+        attachedFiles={attachedFiles}
+        onRemoveFile={removeAttachedFile}
+        onAttachFileClick={() => fileInputRef.current?.click()}
+      />
 
       {/* Global Telemetry Status Bar */}
       <StatusBar />
