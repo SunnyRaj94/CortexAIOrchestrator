@@ -244,7 +244,9 @@ export const api = {
     if (!isMock()) {
       const response = await fetch(`${getBaseUrl()}/api/v1/conversations/${sessionId}/events`);
       if (!response.ok) throw new Error('Failed to fetch events');
-      return response.json();
+      const data = await response.json();
+      const list = Array.isArray(data) ? data : (data?.events || data?.items || data?.data || []);
+      return list;
     }
     await new Promise((res) => setTimeout(res, 50));
     const matchedResponse = Object.keys(mockHitlResponses).find((key) =>

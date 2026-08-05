@@ -174,10 +174,10 @@ export const useAppStore = create<AppState>((set) => ({
     set({ isLoadingEvents: true });
     try {
       const fetched = await api.getConversationEvents(id);
-      set((state) => ({
-        events: deduplicateEvents([...state.events, ...fetched]),
+      set({
+        events: fetched,
         isLoadingEvents: false,
-      }));
+      });
     } catch (error) {
       console.error('Error loading static events:', error);
       set({ isLoadingEvents: false });
