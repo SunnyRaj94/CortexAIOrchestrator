@@ -339,7 +339,6 @@ export const api = {
           const parsed = JSON.parse(dataStr);
           onEvent(parsed);
           if (parsed.event_type === 'agent_finished') {
-            eventSource.close();
             if (onComplete) onComplete();
           }
         } catch (e) {

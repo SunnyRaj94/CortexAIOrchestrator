@@ -107,14 +107,26 @@ export const useAppStore = create<AppState>((set) => ({
 
   addEvent: (event: TelemetryEvent) => {
     set((state) => {
-      // Avoid duplicate event insertions (e.g. if SSE and HTTP fetch overlap)
-      const exists = state.events.some((e) => e.event_id === event.event_id);
-      if (exists) {
-        // If event already exists but status updated, update it
+      // Avoid duplicate event insertions by event_id
+      const existsById = state.events.some((e) => e.event_id === event.event_id);
+      if (existsById) {
         return {
           events: state.events.map((e) => (e.event_id === event.event_id ? event : e)),
         };
       }
+
+      // If user_message has identical content to an existing user_message (e.g. optimistic vs backend event)
+      if (event.event_type === 'user_message' && event.payload?.content) {
+        const existingIndex = state.events.findIndex(
+          (e) => e.event_type === 'user_message' && e.payload?.content === event.payload.content
+        );
+        if (existingIndex !== -1) {
+          const updatedEvents = [...state.events];
+          updatedEvents[existingIndex] = event;
+          return { events: updatedEvents };
+        }
+      }
+
       return {
         events: [...state.events, event],
       };
