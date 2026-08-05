@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '../store/useAppStore';
+import { useUserStore } from '../store/userStore';
 import { api } from '../services/api';
 import { TelemetryEvent } from '../services/types';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -31,6 +32,8 @@ export const ChatView: React.FC = () => {
     loadStaticEvents
   } = useAppStore();
 
+  const currentUser = useUserStore((state) => state.currentUser);
+
   const [inputMessage, setInputMessage] = useState('');
   const [attachedFiles, setAttachedFiles] = useState<{ name: string; size: string }[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -40,6 +43,9 @@ export const ChatView: React.FC = () => {
 
   const parentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Compute mock mode flag here (above all hooks) so it is stable across renders
+  const isMockMode = !(window as any).ENV?.API_BASE_URL || (window as any).ENV.API_BASE_URL === 'mock';
 
   // Virtualizer setup for rendering large numbers of telemetry event logs smoothly
   const rowVirtualizer = useVirtualizer({
@@ -55,6 +61,25 @@ export const ChatView: React.FC = () => {
       rowVirtualizer.scrollToIndex(events.length - 1, { align: 'end', behavior: 'smooth' });
     }
   }, [events, rowVirtualizer]);
+
+  // In mock mode: load static events whenever the active conversation changes
+  useEffect(() => {
+    if (activeConversationId && isMockMode) {
+      loadStaticEvents(activeConversationId);
+    }
+  }, [activeConversationId, isMockMode]);
+
+  // Persistent SSE stream opened once per conversation (real backend mode)
+  useEffect(() => {
+    if (!activeConversationId || isMockMode) return;
+    setStreaming(true);
+    const cleanup = api.streamConversationEvents(
+      activeConversationId,
+      (evt) => { addEvent(evt); },
+      () => setStreaming(false)
+    );
+    return cleanup;
+  }, [activeConversationId, isMockMode]);
 
   const handleCreateEmpty = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,26 +139,32 @@ export const ChatView: React.FC = () => {
     );
   }
 
-  const isMockMode = !(window as any).ENV?.API_BASE_URL || (window as any).ENV.API_BASE_URL === 'mock';
 
-  const triggerSimulationRun = () => {
-    if (isStreaming) return;
+
+  // In mock mode we still provide a manual trigger to simulate a run
+  const triggerSimulationRun = (promptText?: string) => {
     setStreaming(true);
     api.streamConversationEvents(
       activeConversationId,
       (evt) => {
         addEvent(evt);
       },
-      () => {
-        setStreaming(false);
-      }
+      () => setStreaming(false),
+      promptText
     );
   };
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputMessage.trim() && attachedFiles.length === 0) return;
 
+    const messageText = inputMessage + (attachedFiles.length > 0 ? `\n\n[Attached: ${attachedFiles.map(f => f.name).join(', ')}]` : '');
+
+    // Clear UI fields immediately
+    setInputMessage('');
+    setAttachedFiles([]);
+
+    // Always add local user message event so it appears instantly in the UI
     const userEvent: TelemetryEvent = {
       event_id: `evt_user_${Math.random().toString(36).substring(2, 9)}`,
       session_id: 'ses_interactive',
@@ -142,18 +173,35 @@ export const ChatView: React.FC = () => {
       timestamp: new Date().toISOString(),
       event_type: 'user_message',
       status: 'completed',
-      payload: {
-        role: 'user',
-        content: inputMessage + (attachedFiles.length > 0 ? `\n\n[Attached: ${attachedFiles.map(f => f.name).join(', ')}]` : ''),
-      }
+      payload: { role: 'user', content: messageText },
     };
     addEvent(userEvent);
-    setInputMessage('');
-    setAttachedFiles([]);
 
-    setTimeout(() => {
-      triggerSimulationRun();
-    }, 600);
+    if (isMockMode) {
+      setTimeout(() => {
+        triggerSimulationRun(messageText);
+      }, 400);
+      return;
+    }
+
+    // Real backend POST – let the persistent SSE stream deliver the response
+    try {
+      await api.sendMessage(
+        activeConversationId,
+        messageText,
+        'ResearchAgent',
+        currentUser
+          ? {
+              user_id: currentUser.user_id,
+              user_name: currentUser.user_name,
+              email: currentUser.email,
+              role: currentUser.role,
+            }
+          : undefined
+      );
+    } catch (err) {
+      console.error('Failed to send message:', err);
+    }
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -236,7 +284,7 @@ export const ChatView: React.FC = () => {
         <div className="flex items-center gap-3">
           {isMockMode && events.length > 0 && !isStreaming && (
             <button
-              onClick={triggerSimulationRun}
+              onClick={() => triggerSimulationRun()}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors shadow-lg shadow-indigo-500/10"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
@@ -292,6 +340,9 @@ export const ChatView: React.FC = () => {
               const isThinking = evt.event_type === 'agent_thinking';
               const isHitl = evt.event_type === 'hitl_request';
               const isTool = ['tool_started', 'tool_completed', 'tool_failed'].includes(evt.event_type);
+              const isSystem = evt.event_type === 'system_message';
+              const isClear = evt.event_type === 'clear_conversation';
+              const isKnown = isUser || isAgent || isThinking || isHitl || isTool || isSystem || isClear;
 
               return (
                 <div
@@ -482,6 +533,44 @@ export const ChatView: React.FC = () => {
                             </span>
                           )}
                         </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {isSystem && (
+                    <div className="flex gap-3 max-w-3xl mr-auto w-full">
+                      <div className="w-8 h-8 rounded-full bg-indigo-900/30 border border-indigo-500/20 flex items-center justify-center text-indigo-400 flex-shrink-0">
+                        <Terminal className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="flex-1 bg-indigo-950/20 border border-indigo-500/10 rounded-xl px-4 py-3">
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span className="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider font-mono">System</span>
+                          <span className="text-[10px] text-neutral-600 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <pre className="text-xs text-indigo-200 whitespace-pre-wrap font-mono leading-relaxed">{evt.payload?.content ?? evt.payload?.message ?? JSON.stringify(evt.payload, null, 2)}</pre>
+                      </div>
+                    </div>
+                  )}
+
+                  {isClear && (
+                    <div className="flex items-center gap-3 my-2">
+                      <div className="flex-1 h-px bg-neutral-800" />
+                      <span className="text-[10px] text-neutral-500 font-mono uppercase tracking-wider px-2">Conversation Cleared</span>
+                      <div className="flex-1 h-px bg-neutral-800" />
+                    </div>
+                  )}
+
+                  {!isKnown && (
+                    <div className="flex gap-3 max-w-3xl mr-auto w-full opacity-60">
+                      <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-600 flex-shrink-0">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="flex-1 bg-neutral-900/30 border border-neutral-800/50 rounded-xl px-4 py-3">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider">{evt.event_type}</span>
+                          <span className="text-[10px] text-neutral-700 font-mono">{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <pre className="text-[11px] text-neutral-400 whitespace-pre-wrap font-mono">{JSON.stringify(evt.payload, null, 2)}</pre>
                       </div>
                     </div>
                   )}

@@ -359,16 +359,84 @@ export const api = {
     }
 
     // Mock mode SSE Simulation
-    const matchedResponseKey = Object.keys(mockHitlResponses).find((key) =>
-      generateMockEvents(conversationId).some(
-        (e) => e.event_type === 'hitl_request' && e.payload.hitl_id === key
-      )
-    );
-    const hitlResponse = matchedResponseKey
-      ? { hitl_id: matchedResponseKey, response: mockHitlResponses[matchedResponseKey] }
-      : undefined;
+    let allEvents: TelemetryEvent[];
 
-    const allEvents = generateMockEvents(conversationId, hitlResponse);
+    if (prompt) {
+      const runId = `run_${Math.random().toString(36).substring(2, 9)}`;
+      const baseTime = new Date().getTime();
+      allEvents = [
+        {
+          event_id: `evt_think_${Math.random().toString(36).substring(2, 9)}`,
+          session_id: 'ses_interactive',
+          conversation_id: conversationId,
+          run_id: runId,
+          timestamp: new Date(baseTime + 1000).toISOString(),
+          event_type: 'agent_thinking',
+          status: 'running',
+          payload: { text: `Analyzing request: "${prompt}" and gathering workspace context.` },
+        },
+        {
+          event_id: `evt_tool_start_${Math.random().toString(36).substring(2, 9)}`,
+          session_id: 'ses_interactive',
+          conversation_id: conversationId,
+          run_id: runId,
+          timestamp: new Date(baseTime + 2000).toISOString(),
+          event_type: 'tool_started',
+          status: 'running',
+          payload: { tool_name: 'search_context', input: { query: prompt } },
+        },
+        {
+          event_id: `evt_tool_done_${Math.random().toString(36).substring(2, 9)}`,
+          session_id: 'ses_interactive',
+          conversation_id: conversationId,
+          run_id: runId,
+          timestamp: new Date(baseTime + 3000).toISOString(),
+          event_type: 'tool_completed',
+          status: 'running',
+          payload: {
+            tool_name: 'search_context',
+            input: { query: prompt },
+            output: `Found 3 matching references for "${prompt}" in project workspace.`,
+            duration_ms: 650,
+          },
+        },
+        {
+          event_id: `evt_agent_res_${Math.random().toString(36).substring(2, 9)}`,
+          session_id: 'ses_interactive',
+          conversation_id: conversationId,
+          run_id: runId,
+          timestamp: new Date(baseTime + 4000).toISOString(),
+          event_type: 'agent_message',
+          status: 'completed',
+          payload: {
+            role: 'agent',
+            content: `I have processed your request: **"${prompt}"**.\n\nAll actions completed successfully and verified. How else can I assist with your workflow?`,
+          },
+        },
+        {
+          event_id: `evt_finished_${Math.random().toString(36).substring(2, 9)}`,
+          session_id: 'ses_interactive',
+          conversation_id: conversationId,
+          run_id: runId,
+          timestamp: new Date(baseTime + 4500).toISOString(),
+          event_type: 'agent_finished',
+          status: 'completed',
+          payload: {},
+        },
+      ];
+    } else {
+      const matchedResponseKey = Object.keys(mockHitlResponses).find((key) =>
+        generateMockEvents(conversationId).some(
+          (e) => e.event_type === 'hitl_request' && e.payload.hitl_id === key
+        )
+      );
+      const hitlResponse = matchedResponseKey
+        ? { hitl_id: matchedResponseKey, response: mockHitlResponses[matchedResponseKey] }
+        : undefined;
+
+      allEvents = generateMockEvents(conversationId, hitlResponse);
+    }
+
     let index = 0;
     let timeoutId: any = null;
 
