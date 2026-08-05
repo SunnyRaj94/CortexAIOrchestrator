@@ -5,6 +5,9 @@ import yaml
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+
+
 class AppSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
@@ -23,8 +26,9 @@ class AppSettings(BaseSettings):
         return val
 
     def get_config_path(self, file_name: str) -> Path:
-        """Dynamically resolve configuration paths using active environment folder."""
-        return Path("configs") / self.APP_ENV / file_name
+        """Dynamically resolve configuration paths using absolute project root."""
+        return PROJECT_ROOT / "configs" / self.APP_ENV / file_name
+
 
 
 def load_yaml_config(file_path: Path) -> Dict[str, Any]:
