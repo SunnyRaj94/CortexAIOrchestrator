@@ -346,7 +346,11 @@ class SandboxedAgentExecutor:
 
                     # Synthesize final Markdown response using LLM
                     try:
-                        if not plan.tasks:
+                        has_context_qa = any(
+                            getattr(t, "capability_id", "") == "session_context_qa"
+                            for t in plan.tasks
+                        )
+                        if not plan.tasks or has_context_qa:
                             # Direct Q&A from conversation history & attached document context
                             synth_msg = messages
                         else:
