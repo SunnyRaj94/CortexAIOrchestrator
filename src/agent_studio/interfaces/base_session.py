@@ -25,3 +25,8 @@ class SessionManagerInterface(ABC):
     async def get_events(self, session_id: str) -> List[Dict[str, Any]]:
         """Retrieve all execution log events under the session ID context."""
         pass
+
+    @abstractmethod
+    async def get_chat_history(self, session_id: str) -> List[Any]:
+        """Retrieve past LLM chat history messages under the session ID context."""
+        pass

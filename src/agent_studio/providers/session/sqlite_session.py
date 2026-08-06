@@ -154,6 +154,23 @@ class SQLiteSessionManager(SessionManagerInterface):
                     )
         return events
 
+    async def get_chat_history(self, session_id: str) -> List[Any]:
+        from langchain_core.messages import HumanMessage, AIMessage
+        events = await self.get_events(session_id)
+        messages = []
+        for evt in events:
+            evt_type = evt.get("event_type")
+            payload = evt.get("payload", {})
+            if evt_type == "user_message":
+                content = payload.get("content", "")
+                if content:
+                    messages.append(HumanMessage(content=content))
+            elif evt_type in ["agent_finished", "plan_generated"]:
+                response = payload.get("response") or payload.get("text") or payload.get("goal")
+                if response and isinstance(response, str):
+                    messages.append(AIMessage(content=response))
+        return messages
+
     async def get_sessions_by_user(
         self, user_id: str = None, tenant_id: str = None
     ) -> List[Dict[str, Any]]:
