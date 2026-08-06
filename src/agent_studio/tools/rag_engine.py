@@ -49,6 +49,10 @@ class RAGEngine:
         return self._client
 
     @property
+    def chroma_client(self):
+        return self.client
+
+    @property
     def embedding_model(self) -> SentenceTransformer:
         if not self._embedding_model:
             self._embedding_model = get_cached_sentence_transformer(

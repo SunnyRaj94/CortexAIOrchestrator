@@ -18,7 +18,9 @@ class RagAgent:
         self.mcp_server = RAGMCPServer(chroma_db_path=db_path)
         self.pending_confirmations: Dict[str, Any] = {}
         try:
-            self.llm = OpenAIProvider().get_model(model_id="gpt-4o-mini", temperature=0.0)
+            self.llm = OpenAIProvider().get_model(
+                model_id="gpt-4o-mini", temperature=0.0
+            )
         except Exception:
             self.llm = None
 
@@ -78,14 +80,34 @@ Respond strictly with a JSON object:
                 "how many docs",
             ]
         ):
-            return {"action": "LIST_DOCUMENTS", "index_name": "financial", "doc_name": None}
+            return {
+                "action": "LIST_DOCUMENTS",
+                "index_name": "financial",
+                "doc_name": None,
+            }
         if "delete" in t_low:
-            return {"action": "DELETE_DOCUMENT", "index_name": "financial", "doc_name": None}
+            return {
+                "action": "DELETE_DOCUMENT",
+                "index_name": "financial",
+                "doc_name": None,
+            }
         if any(
             w in t_low
-            for w in ["upload", "store", "add doc", "add file", "index doc", "include doc", "[attached:"]
+            for w in [
+                "upload",
+                "store",
+                "add doc",
+                "add file",
+                "index doc",
+                "include doc",
+                "[attached:",
+            ]
         ):
-            return {"action": "INDEX_DOCUMENT", "index_name": "financial", "doc_name": None}
+            return {
+                "action": "INDEX_DOCUMENT",
+                "index_name": "financial",
+                "doc_name": None,
+            }
         return {"action": "SEARCH", "index_name": "financial", "doc_name": None}
 
     def process_query(
@@ -127,22 +149,34 @@ Respond strictly with a JSON object:
             all_doc_names = set()
             for idx in indices:
                 try:
-                    coll = self.mcp_server.engine.chroma_client.get_or_create_collection(idx)
+                    coll = self.mcp_server.engine._get_collection(idx)
                     get_res = coll.get(include=["metadatas"])
                     metadatas = get_res.get("metadatas") or []
                     files_in_idx = set()
                     for m in metadatas:
                         if m and isinstance(m, dict):
-                            fname = m.get("filename") or m.get("source") or m.get("file_path")
+                            fname = (
+                                m.get("filename")
+                                or m.get("source")
+                                or m.get("file_path")
+                            )
                             if fname:
                                 clean_fn = os.path.basename(str(fname))
                                 files_in_idx.add(clean_fn)
                                 all_doc_names.add(clean_fn)
 
-                    file_list_str = ", ".join([f"`{f}`" for f in sorted(files_in_idx)]) if files_in_idx else "No documents indexed"
-                    coll_details.append(f"- **Collection `{idx}`** ({len(files_in_idx)} documents): {file_list_str}")
+                    file_list_str = (
+                        ", ".join([f"`{f}`" for f in sorted(files_in_idx)])
+                        if files_in_idx
+                        else "No documents indexed"
+                    )
+                    coll_details.append(
+                        f"- **Collection `{idx}`** ({len(files_in_idx)} documents): {file_list_str}"
+                    )
                 except Exception as e:
-                    coll_details.append(f"- **Collection `{idx}`**: Error retrieving documents ({e})")
+                    coll_details.append(
+                        f"- **Collection `{idx}`**: Error retrieving documents ({e})"
+                    )
 
             lines_str = "\n".join(coll_details)
             return f"### 📂 Available Documents in Indexes\n\n{lines_str}\n\nTotal unique documents across all collections: **{len(all_doc_names)}**"
@@ -150,7 +184,9 @@ Respond strictly with a JSON object:
         # 2. DELETE_DOCUMENT
         if action == "DELETE_DOCUMENT":
             parts = text.split()
-            doc_name = intent_res.get("doc_name") or (parts[-1] if len(parts) > 1 else "doc")
+            doc_name = intent_res.get("doc_name") or (
+                parts[-1] if len(parts) > 1 else "doc"
+            )
             index_name = intent_res.get("index_name") or "financial"
             self.pending_confirmations["active_op"] = {
                 "type": "delete",
@@ -181,7 +217,18 @@ Respond strictly with a JSON object:
             if not target_filename:
                 for token in text.split():
                     clean_token = token.strip("\t\n\r '\"[](),:")
-                    if "." in clean_token and any(clean_token.endswith(ext) for ext in [".txt", ".pdf", ".md", ".csv", ".docx", ".json", ".py"]):
+                    if "." in clean_token and any(
+                        clean_token.endswith(ext)
+                        for ext in [
+                            ".txt",
+                            ".pdf",
+                            ".md",
+                            ".csv",
+                            ".docx",
+                            ".json",
+                            ".py",
+                        ]
+                    ):
                         target_filename = clean_token
                         break
 
@@ -190,7 +237,11 @@ Respond strictly with a JSON object:
                 sessions_dir = Path("data/sessions")
                 if sessions_dir.exists():
                     all_files = sorted(
-                        [f for f in sessions_dir.rglob("*") if f.is_file() and not f.name.startswith(".")],
+                        [
+                            f
+                            for f in sessions_dir.rglob("*")
+                            if f.is_file() and not f.name.startswith(".")
+                        ],
                         key=lambda p: p.stat().st_mtime,
                         reverse=True,
                     )
