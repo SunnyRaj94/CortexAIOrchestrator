@@ -1,7 +1,7 @@
 import uuid
 from pathlib import Path
-from typing import List
-from fastapi import APIRouter, UploadFile, File, HTTPException, Query
+from typing import List, Optional, Union
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 from pydantic import BaseModel
 from agent_studio.core.logging import logger
 
@@ -22,20 +22,25 @@ class FileUploadResponse(BaseModel):
 
 @router.post("/files/upload", response_model=FileUploadResponse)
 async def upload_files(
-    conversation_id: str = Query(..., description="Active conversation session ID"),
-    files: List[UploadFile] = File(None),
-    file: List[UploadFile] = File(None),
+    conversation_id: Optional[str] = Query(None, description="Active conversation session ID"),
+    conversation_id_form: Optional[str] = Form(None, alias="conversation_id"),
+    files: Optional[Union[UploadFile, List[UploadFile]]] = File(None),
+    file: Optional[Union[UploadFile, List[UploadFile]]] = File(None),
 ):
+    target_conv_id = conversation_id or conversation_id_form or "default_session"
+
     all_uploads: List[UploadFile] = []
-    if files:
-        all_uploads.extend(files)
-    if file:
-        all_uploads.extend(file)
+    for item in [files, file]:
+        if item is not None:
+            if isinstance(item, list):
+                all_uploads.extend(item)
+            else:
+                all_uploads.append(item)
 
     if not all_uploads:
         raise HTTPException(status_code=400, detail="No files provided in request.")
 
-    session_dir = BASE_STORAGE_DIR / conversation_id / "files"
+    session_dir = BASE_STORAGE_DIR / target_conv_id / "files"
     session_dir.mkdir(parents=True, exist_ok=True)
 
     uploaded_metadata: List[FileMetadata] = []

@@ -34,3 +34,17 @@ def test_upload_files_singular_field():
     assert len(data["files"]) == 1
     assert data["files"][0]["filename"] == "test_single.png"
 
+def test_upload_files_without_conversation_id_query():
+    response = client.post(
+        "/api/v1/files/upload",
+        files=[
+            ("file", ("test_no_query.png", b"PNG binary content", "image/png")),
+        ]
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert len(data["files"]) == 1
+    assert data["files"][0]["filename"] == "test_no_query.png"
+
+
