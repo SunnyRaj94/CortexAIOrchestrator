@@ -34,7 +34,10 @@ async def test_web_search_hitl_flow():
     # We mock ainvoke to return the tool call, then a second response for final result
     mock_final = AIMessage(content="Here are the results for FastAPI.")
 
-    from agent_studio.agents.planner.schemas import ExecutionPlan as PlannerPlan, ExecutionTask
+    from agent_studio.agents.planner.schemas import (
+        ExecutionPlan as PlannerPlan,
+        ExecutionTask,
+    )
     from agent_studio.agents.planner.agent import PlannerAgent
 
     mock_plan = PlannerPlan(
@@ -48,10 +51,10 @@ async def test_web_search_hitl_flow():
                 capability_id="web_search",
                 capability_type="tool",
                 inputs={"query": "fastapi"},
-                requires_hitl=True
+                requires_hitl=True,
             )
         ],
-        expected_output="results"
+        expected_output="results",
     )
 
     with patch.object(PlannerAgent, "generate_plan", AsyncMock(return_value=mock_plan)):
@@ -91,9 +94,19 @@ async def test_web_search_hitl_flow():
         assert req["args"] == {"query": "fastapi"}
 
         from agent_studio.capabilities.registry import capability_registry
+
         web_cap = capability_registry.get("web_search")
         if web_cap:
-            object.__setattr__(web_cap, "execute", AsyncMock(return_value={"status": "success", "results": "FastAPI is a modern web framework."}))
+            object.__setattr__(
+                web_cap,
+                "execute",
+                AsyncMock(
+                    return_value={
+                        "status": "success",
+                        "results": "FastAPI is a modern web framework.",
+                    }
+                ),
+            )
 
         hitl_manager.resolve_request(request_id, approved=True)
 

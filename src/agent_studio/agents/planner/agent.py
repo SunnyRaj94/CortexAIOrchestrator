@@ -51,6 +51,7 @@ class PlannerAgent:
         except Exception:
             # Fallback execution plan if LLM produces conversational text instead of raw JSON
             from agent_studio.agents.planner.schemas import ExecutionTask
+
             task_id = "task_001"
             target_agent = "session_context_qa"
             return ExecutionPlan(

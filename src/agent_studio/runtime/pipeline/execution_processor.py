@@ -103,7 +103,11 @@ class ExecutionProcessor(BaseProcessor):
                             success=True,
                         )
                     )
-                elif event_type == "plan_completed" and not step_results and ev.get("results"):
+                elif (
+                    event_type == "plan_completed"
+                    and not step_results
+                    and ev.get("results")
+                ):
                     for task_id, res in ev["results"].items():
                         step_results.append(
                             StepResult(

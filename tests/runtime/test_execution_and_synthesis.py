@@ -63,8 +63,10 @@ async def test_execution_processor_hitl_event_formatting():
 
     published_events = []
     event_bus_mock = MagicMock()
+
     async def capture_publish(evt):
         published_events.append(evt)
+
     event_bus_mock.publish = capture_publish
 
     result = await exec_proc.process(request=req, plan=plan, event_bus=event_bus_mock)
@@ -75,4 +77,3 @@ async def test_execution_processor_hitl_event_formatting():
     assert hitl_evt.event_id == "req_test123"
     assert hitl_evt.payload["hitl_id"] == "req_test123"
     assert hitl_evt.payload["prompt"] == "Authorize execution of Web Search Tool"
-

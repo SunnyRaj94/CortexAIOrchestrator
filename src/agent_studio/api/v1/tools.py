@@ -17,7 +17,9 @@ async def list_tools() -> List[Dict[str, Any]]:
 
     return [
         {
-            "name": getattr(search_tool, "id", getattr(search_tool, "name", "web_search")),
+            "name": getattr(
+                search_tool, "id", getattr(search_tool, "name", "web_search")
+            ),
             "description": getattr(search_tool, "description", ""),
             "args_schema": args_schema,
         }

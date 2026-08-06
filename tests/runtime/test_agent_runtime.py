@@ -39,4 +39,3 @@ async def test_agent_runtime_target_agent_slash_command_execution():
     assert any("agent_completed" in e for e in events)
     # Ensure capability_started or capability_finished occurred for rag_agent
     assert any("rag_agent" in e or "ChromaDB" in e or "Collection" in e for e in events)
-

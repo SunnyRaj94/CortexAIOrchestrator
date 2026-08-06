@@ -51,7 +51,9 @@ class RAGEngine:
     @property
     def embedding_model(self) -> SentenceTransformer:
         if not self._embedding_model:
-            self._embedding_model = get_cached_sentence_transformer(self.embedding_model_name)
+            self._embedding_model = get_cached_sentence_transformer(
+                self.embedding_model_name
+            )
         return self._embedding_model
 
     @property

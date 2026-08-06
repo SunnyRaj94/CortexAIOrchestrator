@@ -31,6 +31,7 @@ class ResponseSynthesizer(BaseProcessor):
             content = "I could not find any execution steps to run for your request."
         else:
             import json
+
             outputs_dict = {r.step_id: r.output for r in result.step_results}
             outputs_str = json.dumps(outputs_dict, default=str, indent=2)
             prompt = f"""User Request: {request.query}

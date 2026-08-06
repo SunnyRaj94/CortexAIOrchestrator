@@ -13,6 +13,7 @@ from agent_studio.models.events import EventEnvelope
 from agent_studio.core.session_queue import session_queue_manager
 from agent_studio.core.logging import logger
 
+
 class AgentRuntime:
     def __init__(self, agent_config: Dict[str, Any]):
         self.agent_config = agent_config
@@ -31,7 +32,9 @@ class AgentRuntime:
         self.response_synthesizer = ResponseSynthesizer()
 
     async def run_stream(
-        self, conversation_id: str, user_input: Optional[Union[str, Dict[str, Any]]] = None
+        self,
+        conversation_id: str,
+        user_input: Optional[Union[str, Dict[str, Any]]] = None,
     ) -> AsyncGenerator[str, None]:
         session_id = conversation_id
         run_id = f"run_{uuid.uuid4().hex[:8]}"
@@ -45,7 +48,12 @@ class AgentRuntime:
 
         # Initialize session in DB so list_conversations finds it
         await sqlite_subscriber.session_manager.create_session(
-            session_id, {"agent_name": self.agent_config.get("agent", {}).get("name", "GlobalPlannerAgent")}
+            session_id,
+            {
+                "agent_name": self.agent_config.get("agent", {}).get(
+                    "name", "GlobalPlannerAgent"
+                )
+            },
         )
 
         user_msg_queue = session_queue_manager.get_queue(conversation_id)
@@ -74,7 +82,9 @@ class AgentRuntime:
                 while True:
                     # Non-blocking check for queue or wait for next message
                     try:
-                        current_input = await asyncio.wait_for(user_msg_queue.get(), timeout=0.5)
+                        current_input = await asyncio.wait_for(
+                            user_msg_queue.get(), timeout=0.5
+                        )
                     except asyncio.TimeoutError:
                         # Break loop if queue is empty and initial work completed
                         if user_msg_queue.empty():

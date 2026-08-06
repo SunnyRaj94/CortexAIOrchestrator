@@ -54,4 +54,3 @@ async def test_slash_processor_target_agent_execution_plan():
     assert plan.steps[0].tool_name == "rag_agent"
     assert plan.steps[0].tool_input == {"query": "what are the number of docs i have ?"}
     assert req.query == "what are the number of docs i have ?"
-
