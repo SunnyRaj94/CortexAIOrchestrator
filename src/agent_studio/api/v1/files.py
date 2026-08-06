@@ -23,14 +23,24 @@ class FileUploadResponse(BaseModel):
 @router.post("/files/upload", response_model=FileUploadResponse)
 async def upload_files(
     conversation_id: str = Query(..., description="Active conversation session ID"),
-    files: List[UploadFile] = File(...)
+    files: List[UploadFile] = File(None),
+    file: List[UploadFile] = File(None),
 ):
+    all_uploads: List[UploadFile] = []
+    if files:
+        all_uploads.extend(files)
+    if file:
+        all_uploads.extend(file)
+
+    if not all_uploads:
+        raise HTTPException(status_code=400, detail="No files provided in request.")
+
     session_dir = BASE_STORAGE_DIR / conversation_id / "files"
     session_dir.mkdir(parents=True, exist_ok=True)
 
     uploaded_metadata: List[FileMetadata] = []
 
-    for upload_file in files:
+    for upload_file in all_uploads:
         file_id = f"file_{uuid.uuid4().hex[:8]}"
         safe_filename = f"{file_id}_{upload_file.filename}"
         dest_path = session_dir / safe_filename
