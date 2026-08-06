@@ -9,6 +9,7 @@ from agent_studio.providers.llm.openai_provider import OpenAIProvider
 from agent_studio.runtime.events.bus import EventBus
 from agent_studio.models.events import EventEnvelope
 
+
 class ResponseSynthesizer(BaseProcessor):
     def __init__(self, llm: Optional[Any] = None):
         if not llm:
@@ -22,17 +23,26 @@ class ResponseSynthesizer(BaseProcessor):
         request: ExecutionRequest,
         plan: ExecutionPlan,
         result: ExecutionResult,
-        event_bus: Optional[EventBus] = None
+        event_bus: Optional[EventBus] = None,
     ) -> AgentResponse:
         if plan.is_slash_command:
             content = plan.slash_response or "Slash command processed successfully."
         elif not result.step_results:
             content = "I could not find any execution steps to run for your request."
         else:
-            outputs_summary = "\n".join([f"Step {r.step_id}: {r.output}" for r in result.step_results])
-            prompt = f"User Query: {request.query}\n\nExecution Outputs:\n{outputs_summary}\n\nPlease synthesize a concise, helpful Markdown response."
+            import json
+            outputs_dict = {r.step_id: r.output for r in result.step_results}
+            outputs_str = json.dumps(outputs_dict, default=str, indent=2)
+            prompt = f"""User Request: {request.query}
+Execution Task Outputs: {outputs_str}
+
+Provide a clear, direct, well-structured, and helpful Markdown answer to the user's request based on the execution task outputs above. Do NOT output raw JSON dictionaries. Use markdown headers, bullet points, and formatting."""
             response_msg = await self.llm.ainvoke(prompt)
-            content = response_msg.content if hasattr(response_msg, "content") else str(response_msg)
+            content = (
+                response_msg.content
+                if hasattr(response_msg, "content")
+                else str(response_msg)
+            )
 
         if event_bus:
             await event_bus.publish(
@@ -43,7 +53,7 @@ class ResponseSynthesizer(BaseProcessor):
                     conversation_id=request.conversation_id,
                     run_id=request.run_id,
                     status="completed",
-                    payload={"content": content}
+                    payload={"content": content},
                 )
             )
 
