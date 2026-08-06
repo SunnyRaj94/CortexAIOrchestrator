@@ -345,19 +345,23 @@ class SandboxedAgentExecutor:
                             )
 
                     # Synthesize final Markdown response using LLM
-                    synth_prompt = f"""User Request: {current_input}
+                    try:
+                        if not plan.tasks:
+                            # Direct Q&A from conversation history & attached document context
+                            synth_msg = messages
+                        else:
+                            synth_prompt = f"""User Request: {current_input}
 Execution Goal: {plan.goal}
 Execution Task Outputs: {json.dumps(final_outputs, default=str, indent=2)}
 
 Provide a clear, direct, well-structured, and helpful Markdown answer to the user's request based on the execution task outputs above. Do NOT output raw JSON dictionaries. Use markdown headers, bullet points, and formatting."""
+                            synth_msg = [
+                                SystemMessage(
+                                    content="You format agent execution results into clean, beautiful Markdown answers."
+                                ),
+                                HumanMessage(content=synth_prompt),
+                            ]
 
-                    try:
-                        synth_msg = [
-                            SystemMessage(
-                                content="You format agent execution results into clean, beautiful Markdown answers."
-                            ),
-                            HumanMessage(content=synth_prompt),
-                        ]
                         synth_response = await self.llm.ainvoke(synth_msg)
                         final_content = str(synth_response.content).strip()
                     except Exception as synth_err:

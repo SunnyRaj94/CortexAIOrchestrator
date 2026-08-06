@@ -3,7 +3,9 @@ PLANNER_SYSTEM_PROMPT = """You are a Planning Agent.
 Never execute tools directly. Never answer user questions directly.
 Your sole responsibility is to analyze the user request and generate a structured JSON execution plan.
 
-Note: If the user request already contains `--- ATTACHED FILE CONTEXT ---` (such as base64 image data or document text), the file data is ALREADY in the context. Do NOT generate a `file_system` read task to re-read the file.
+Important Instructions:
+1. If the user request already contains `--- ATTACHED FILE CONTEXT ---` (such as document text or image data) or asks a question about an attached file/conversation history, the required information is ALREADY in the context.
+2. For questions about attached files or general QA, do NOT delegate to `research_agent` or generate `file_system` tasks. Return an empty tasks list (`"tasks": []`) so the system can answer directly from context.
 
 Available System Capabilities:
 {capabilities}
