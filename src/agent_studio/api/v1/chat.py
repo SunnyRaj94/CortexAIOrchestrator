@@ -14,6 +14,7 @@ class ChatStreamRequest(BaseModel):
     conversation_id: str
     message: str
     agent_name: str = "GlobalPlannerAgent"
+    file_ids: Optional[list[str]] = []
     user_payload: Optional[Dict[str, Any]] = None
 
 
@@ -29,6 +30,7 @@ async def chat_stream(request: ChatStreamRequest, raw_request: Request):
         f"[POST /chat/stream] Received message | "
         f"conversation_id={request.conversation_id!r} | "
         f"message={request.message!r} | "
+        f"file_ids={request.file_ids!r} | "
         f"agent_name={request.agent_name!r} | "
         f"client={raw_request.client}"
     )
@@ -43,7 +45,11 @@ async def chat_stream(request: ChatStreamRequest, raw_request: Request):
         )
 
     queue = session_queue_manager.get_queue(request.conversation_id)
-    await queue.put(request.message)
+    payload = {
+        "message": request.message,
+        "file_ids": request.file_ids or []
+    }
+    await queue.put(payload)
 
     logger.info(
         f"[POST /chat/stream] Message enqueued successfully | "
@@ -54,6 +60,7 @@ async def chat_stream(request: ChatStreamRequest, raw_request: Request):
         "status": "queued",
         "conversation_id": request.conversation_id,
         "message": request.message,
+        "file_ids": request.file_ids or []
     }
 
 

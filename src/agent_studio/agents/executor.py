@@ -103,8 +103,31 @@ class SandboxedAgentExecutor:
                         )
                         break
 
+                    user_text = ""
+                    file_ids = []
+                    if isinstance(current_input, dict):
+                        user_text = current_input.get("message", "")
+                        file_ids = current_input.get("file_ids", [])
+                    else:
+                        user_text = str(current_input)
+
+                    if file_ids:
+                        from agent_studio.core.file_parser import FileParserService
+                        session_files_dir = Path("data/sessions") / conversation_id / "files"
+                        file_contexts = []
+                        if session_files_dir.exists():
+                            for fpath in session_files_dir.glob("*"):
+                                for fid in file_ids:
+                                    if fid in fpath.name:
+                                        doc = FileParserService.parse_file(fid, fpath)
+                                        file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
+
+                        if file_contexts:
+                            context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
+                            user_text += context_block
+
                     logger.info(
-                        f"[executor:loop] Message received | conversation_id={conversation_id!r} | message={current_input!r}"
+                        f"[executor:loop] Message received | conversation_id={conversation_id!r} | message={user_text!r}"
                     )
 
                     # Emit user message event first
@@ -112,12 +135,12 @@ class SandboxedAgentExecutor:
                         {
                             "event_type": "user_message",
                             "status": "completed",
-                            "payload": {"role": "user", "content": current_input},
+                            "payload": {"role": "user", "content": user_text},
                         }
                     )
 
                     # ── Slash Command Interception ─────────────────────────
-                    cmd_name, cmd_args = slash_registry.parse(current_input)
+                    cmd_name, cmd_args = slash_registry.parse(user_text)
                     if cmd_name:
                         cmd = slash_registry.get(cmd_name)
                         if cmd:
