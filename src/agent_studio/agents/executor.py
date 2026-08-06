@@ -233,16 +233,19 @@ class SandboxedAgentExecutor:
                             )
                             continue
                     # ── Phase 1: Planning ──────────────────────────────────────────
+                    # Keep query concise for PlannerAgent to prevent LLM compute errors on long documents
+                    planner_query = user_text if len(user_text) < 3000 else user_text[:3000] + "\n[... truncated file context for planner ...]"
+
                     await event_queue.put(
                         {
                             "event_type": "planner_started",
                             "status": "running",
-                            "payload": {"query": user_text},
+                            "payload": {"query": planner_query},
                         }
                     )
 
                     try:
-                        plan = await self.planner.generate_plan(user_text)
+                        plan = await self.planner.generate_plan(planner_query)
                     except Exception as plan_err:
                         logger.error(
                             f"[executor:planner] Failed to generate plan: {plan_err}"
