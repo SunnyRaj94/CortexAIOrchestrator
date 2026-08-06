@@ -65,7 +65,10 @@ class FileParserService:
                 except Exception as e:
                     text_content = f"[PPTX Parsing Failed: {str(e)}]"
             elif ext in [".png", ".jpg", ".jpeg", ".webp"]:
-                text_content = f"[Image File Attached: {filename} (Path: {file_path})]"
+                import base64
+                encoded_b64 = base64.b64encode(file_path.read_bytes()).decode("utf-8")
+                mime_type = "image/png" if ext == ".png" else "image/jpeg" if ext in [".jpg", ".jpeg"] else "image/webp"
+                text_content = f"data:{mime_type};base64,{encoded_b64}"
             else:
                 text_content = file_path.read_text(encoding="utf-8", errors="ignore")
         except Exception as e:
