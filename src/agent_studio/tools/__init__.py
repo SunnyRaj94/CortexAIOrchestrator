@@ -16,6 +16,24 @@ def register_all_builtins() -> None:
     capability_registry.register(DocumentReaderTool())
     capability_registry.register(SessionContextQATool())
 
+    # Register RAG MCP tools
+    try:
+        from agent_studio.tools.rag_mcp_server import RAGMCPServer, RAGToolCapability
+        rag_server = RAGMCPServer()
+        for t in rag_server.get_tools():
+            capability_registry.register(
+                RAGToolCapability(
+                    id=t["name"],
+                    name=t["name"],
+                    description=t["description"],
+                    input_schema=t.get("input_schema", {}),
+                    requires_hitl=False,
+                    func=t["func"]
+                )
+            )
+    except Exception:
+        pass
+
 
 __all__ = [
     "FileSystemTool",

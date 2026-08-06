@@ -18,6 +18,16 @@ class SubAgentCapability(Capability):
             depth = inputs.get("depth", "simple")
             output_file = inputs.get("output_file")
             return await agent.execute_research(query=query, depth=depth, output_file=output_file)
+        elif self.id in ("rag_agent", "ragagent"):
+            from agent_studio.agents.rag import RagAgent
+            agent = RagAgent()
+            query = inputs.get("query", "")
+            res = agent.process_query(query)
+            return {
+                "status": "success",
+                "agent": "RagAgent",
+                "output": res,
+            }
 
         return {
             "status": "success",

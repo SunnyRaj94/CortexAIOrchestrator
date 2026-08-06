@@ -39,6 +39,18 @@ class SandboxedAgentExecutor:
         register_all_builtins()
         register_all_agents()
 
+        # Build tools_map and bind tools to LLM
+        from agent_studio.capabilities.registry import capability_registry
+        self.tools_map = {cap.id: cap for cap in capability_registry.list_all()}
+        if self.tools_map:
+            try:
+                tools_list = [cap.to_openai_tool() if hasattr(cap, "to_openai_tool") else cap for cap in self.tools_map.values()]
+                self.llm_with_tools = self.llm.bind_tools(tools_list)
+            except Exception:
+                self.llm_with_tools = self.llm
+        else:
+            self.llm_with_tools = self.llm
+
         # Setup Phase 1 Planner & Phase 2 Orchestrator Engine
         self.planner = PlannerAgent(
             model_id=model_cfg.get("model_id", "gpt-4o-mini"),
@@ -132,13 +144,16 @@ class SandboxedAgentExecutor:
                             # If UI attached a file in user_text, select the single latest uploaded file
                             target_files = [all_session_files[0]]
 
-                        for fpath in target_files:
-                            doc = FileParserService.parse_file(fpath.name, fpath)
-                            file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
+                        if target_files and ("rag_agent" in user_text.lower() or "/rag" in user_text.lower()):
+                            user_text += f"\nFile Path: {str(target_files[0].resolve())}"
+                        else:
+                            for fpath in target_files:
+                                doc = FileParserService.parse_file(fpath.name, fpath)
+                                file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
 
-                    if file_contexts:
-                        context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
-                        user_text += context_block
+                            if file_contexts:
+                                context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
+                                user_text += context_block
 
                     log_preview = user_text[:150] + "..." if len(user_text) > 150 else user_text
                     logger.info(
@@ -155,6 +170,8 @@ class SandboxedAgentExecutor:
                     )
 
                     # ── Slash Command Interception ─────────────────────────
+                    current_input = user_text
+                    is_targeted_agent = False
                     cmd_name, cmd_args = slash_registry.parse(user_text)
                     if cmd_name:
                         cmd = slash_registry.get(cmd_name)
@@ -166,6 +183,7 @@ class SandboxedAgentExecutor:
 
                             cmd_res = cmd.handler(cmd_args, context)
                             if isinstance(cmd_res, dict) and "target_agent" in cmd_res:
+                                is_targeted_agent = True
                                 temp_cfg = cmd_res["config"].get("agent", {})
                                 current_input = cmd_res["user_message"]
                                 temp_system_prompt = temp_cfg.get(
@@ -177,9 +195,8 @@ class SandboxedAgentExecutor:
                                 active_llm = self.llm_with_tools
                                 if "tools" in temp_cfg:
                                     # Instantiate tools for target agent if listed
-                                    active_llm = self.llm.bind_tools(
-                                        list(self.tools_map.values())
-                                    )
+                                    tools_list = [cap.to_openai_tool() if hasattr(cap, "to_openai_tool") else cap for cap in self.tools_map.values()]
+                                    active_llm = self.llm.bind_tools(tools_list)
                                 logger.info(
                                     f"[executor:loop] Switched to agent '{temp_cfg.get('name', 'Custom')}' for single turn"
                                 )
@@ -243,7 +260,7 @@ class SandboxedAgentExecutor:
                             continue
                     # ── Phase 1: Planning ──────────────────────────────────────────
                     # Keep query concise for PlannerAgent to prevent LLM compute errors on long documents
-                    planner_query = user_text if len(user_text) < 3000 else user_text[:3000] + "\n[... truncated file context for planner ...]"
+                    planner_query = current_input if len(current_input) < 3000 else current_input[:3000] + "\n[... truncated file context for planner ...]"
 
                     await event_queue.put(
                         {
@@ -254,7 +271,8 @@ class SandboxedAgentExecutor:
                     )
 
                     try:
-                        plan = await self.planner.generate_plan(planner_query, chat_history=messages)
+                        planner_history = None if is_targeted_agent else messages
+                        plan = await self.planner.generate_plan(planner_query, chat_history=planner_history)
                     except Exception as plan_err:
                         logger.error(
                             f"[executor:planner] Failed to generate plan: {plan_err}"
