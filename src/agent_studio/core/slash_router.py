@@ -49,7 +49,9 @@ def execute_slash_command(cmd: str, args: Dict[str, Any]) -> NodeResult:
         return {
             "node_id": f"slash_{cmd}",
             "status": "success",
-            "data": {"result": f"Executed direct slash command /{cmd} with args {args}"},
+            "data": {
+                "result": f"Executed direct slash command /{cmd} with args {args}"
+            },
             "error_message": None,
         }
 
@@ -68,7 +70,9 @@ def execute_slash_command(cmd: str, args: Dict[str, Any]) -> NodeResult:
         return {
             "node_id": f"slash_{cmd}",
             "status": "success",
-            "data": {"result": f"Executed shortcut for {entity['type']} '{entity['name']}' with args {args}"},
+            "data": {
+                "result": f"Executed shortcut for {entity['type']} '{entity['name']}' with args {args}"
+            },
             "error_message": None,
         }
 

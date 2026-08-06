@@ -19,6 +19,7 @@ def register_all_builtins() -> None:
     # Register RAG MCP tools
     try:
         from agent_studio.tools.rag_mcp_server import RAGMCPServer, RAGToolCapability
+
         rag_server = RAGMCPServer()
         for t in rag_server.get_tools():
             capability_registry.register(
@@ -28,7 +29,7 @@ def register_all_builtins() -> None:
                     description=t["description"],
                     input_schema=t.get("input_schema", {}),
                     requires_hitl=False,
-                    func=t["func"]
+                    func=t["func"],
                 )
             )
     except Exception:

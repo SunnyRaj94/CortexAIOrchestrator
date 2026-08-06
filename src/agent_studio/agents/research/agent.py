@@ -6,6 +6,7 @@ from agent_studio.tools.web_search import WebSearchTool
 from agent_studio.tools.file_system import FileSystemTool
 from agent_studio.agents.research.prompt import RESEARCH_SYSTEM_PROMPT
 
+
 class ResearchAgent:
     def __init__(self, model_id: str = "gpt-4o-mini", temperature: float = 0.1):
         provider = OpenAIProvider()
@@ -34,8 +35,11 @@ class ResearchAgent:
             f"Search Results: {all_results}\n\n"
             f"Synthesize findings into a clean Markdown summary."
         )
-        msg = [SystemMessage(content=RESEARCH_SYSTEM_PROMPT), HumanMessage(content=prompt)]
-        
+        msg = [
+            SystemMessage(content=RESEARCH_SYSTEM_PROMPT),
+            HumanMessage(content=prompt),
+        ]
+
         try:
             resp = await self.llm.ainvoke(msg)
             summary = str(resp.content).strip()
@@ -44,7 +48,9 @@ class ResearchAgent:
 
         # Write to file system if output_file specified
         if output_file:
-            await self.fs_tool.execute({"action": "write", "path": output_file, "content": summary}, {})
+            await self.fs_tool.execute(
+                {"action": "write", "path": output_file, "content": summary}, {}
+            )
 
         return {
             "status": "success",
@@ -52,5 +58,5 @@ class ResearchAgent:
             "depth": depth,
             "summary": summary,
             "output_file": output_file,
-            "sources_count": len(all_results)
+            "sources_count": len(all_results),
         }

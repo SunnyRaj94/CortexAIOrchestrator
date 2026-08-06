@@ -9,6 +9,7 @@ router = APIRouter()
 
 BASE_STORAGE_DIR = Path("data/sessions")
 
+
 class FileMetadata(BaseModel):
     file_id: str
     filename: str
@@ -16,13 +17,17 @@ class FileMetadata(BaseModel):
     size_bytes: int
     path: str
 
+
 class FileUploadResponse(BaseModel):
     status: str
     files: List[FileMetadata]
 
+
 @router.post("/files/upload", response_model=FileUploadResponse)
 async def upload_files(
-    conversation_id: Optional[str] = Query(None, description="Active conversation session ID"),
+    conversation_id: Optional[str] = Query(
+        None, description="Active conversation session ID"
+    ),
     conversation_id_form: Optional[str] = Form(None, alias="conversation_id"),
     files: Optional[Union[UploadFile, List[UploadFile]]] = File(None),
     file: Optional[Union[UploadFile, List[UploadFile]]] = File(None),
@@ -58,10 +63,12 @@ async def upload_files(
             filename=upload_file.filename,
             content_type=upload_file.content_type or "application/octet-stream",
             size_bytes=len(content),
-            path=str(dest_path)
+            path=str(dest_path),
         )
         uploaded_metadata.append(metadata)
 
-        logger.info(f"[POST /files/upload] Uploaded file: {upload_file.filename} -> {dest_path}")
+        logger.info(
+            f"[POST /files/upload] Uploaded file: {upload_file.filename} -> {dest_path}"
+        )
 
     return FileUploadResponse(status="success", files=uploaded_metadata)

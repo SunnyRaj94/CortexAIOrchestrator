@@ -41,4 +41,3 @@ class Capability(BaseModel):
         self, inputs: Dict[str, Any], context: Dict[str, Any]
     ) -> Dict[str, Any]:
         raise NotImplementedError("Capability execute must be implemented by subclass.")
-

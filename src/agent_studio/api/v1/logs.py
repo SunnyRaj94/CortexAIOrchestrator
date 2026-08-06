@@ -9,11 +9,13 @@ router = APIRouter()
 
 LOG_FILE_PATH = Path("data/logs/frontend_telemetry.log")
 
+
 class LogPayload(BaseModel):
     timestamp: str
     level: str
     message: str
     meta: Optional[Any] = None
+
 
 @router.post("/logs")
 async def append_log(payload: LogPayload):

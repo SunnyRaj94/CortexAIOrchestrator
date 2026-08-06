@@ -156,6 +156,7 @@ class SQLiteSessionManager(SessionManagerInterface):
 
     async def get_chat_history(self, session_id: str) -> List[Any]:
         from langchain_core.messages import HumanMessage, AIMessage
+
         events = await self.get_events(session_id)
         messages = []
         for evt in events:
@@ -166,7 +167,11 @@ class SQLiteSessionManager(SessionManagerInterface):
                 if content:
                     messages.append(HumanMessage(content=content))
             elif evt_type in ["agent_finished", "plan_generated"]:
-                response = payload.get("response") or payload.get("text") or payload.get("goal")
+                response = (
+                    payload.get("response")
+                    or payload.get("text")
+                    or payload.get("goal")
+                )
                 if response and isinstance(response, str):
                     messages.append(AIMessage(content=response))
         return messages

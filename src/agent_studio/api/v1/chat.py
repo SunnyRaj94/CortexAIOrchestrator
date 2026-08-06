@@ -45,10 +45,7 @@ async def chat_stream(request: ChatStreamRequest, raw_request: Request):
         )
 
     queue = session_queue_manager.get_queue(request.conversation_id)
-    payload = {
-        "message": request.message,
-        "file_ids": request.file_ids or []
-    }
+    payload = {"message": request.message, "file_ids": request.file_ids or []}
     await queue.put(payload)
 
     logger.info(
@@ -60,7 +57,7 @@ async def chat_stream(request: ChatStreamRequest, raw_request: Request):
         "status": "queued",
         "conversation_id": request.conversation_id,
         "message": request.message,
-        "file_ids": request.file_ids or []
+        "file_ids": request.file_ids or [],
     }
 
 

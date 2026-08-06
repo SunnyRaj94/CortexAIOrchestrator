@@ -1,5 +1,6 @@
 from agent_studio.core.entity_registry import DynamicEntityRegistry
 
+
 def test_entity_registry_discovery():
     registry = DynamicEntityRegistry()
     agents = registry.get_agents()
@@ -7,6 +8,7 @@ def test_entity_registry_discovery():
     assert isinstance(agents, list)
     assert isinstance(tools, list)
     assert any(a["name"] == "research_agent" for a in agents)
+
 
 def test_entity_registry_lookup():
     registry = DynamicEntityRegistry()

@@ -41,10 +41,14 @@ class SandboxedAgentExecutor:
 
         # Build tools_map and bind tools to LLM
         from agent_studio.capabilities.registry import capability_registry
+
         self.tools_map = {cap.id: cap for cap in capability_registry.list_all()}
         if self.tools_map:
             try:
-                tools_list = [cap.to_openai_tool() if hasattr(cap, "to_openai_tool") else cap for cap in self.tools_map.values()]
+                tools_list = [
+                    cap.to_openai_tool() if hasattr(cap, "to_openai_tool") else cap
+                    for cap in self.tools_map.values()
+                ]
                 self.llm_with_tools = self.llm.bind_tools(tools_list)
             except Exception:
                 self.llm_with_tools = self.llm
@@ -133,29 +137,53 @@ class SandboxedAgentExecutor:
                         user_text = str(current_input)
 
                     from agent_studio.core.file_parser import FileParserService
-                    session_files_dir = Path("data/sessions") / conversation_id / "files"
+
+                    session_files_dir = (
+                        Path("data/sessions") / conversation_id / "files"
+                    )
                     file_contexts = []
                     if session_files_dir.exists():
-                        all_session_files = sorted(session_files_dir.glob("*"), key=lambda p: p.stat().st_mtime, reverse=True)
+                        all_session_files = sorted(
+                            session_files_dir.glob("*"),
+                            key=lambda p: p.stat().st_mtime,
+                            reverse=True,
+                        )
                         target_files = []
                         if file_ids:
-                            target_files = [p for p in all_session_files if any(fid in p.name for fid in file_ids)]
+                            target_files = [
+                                p
+                                for p in all_session_files
+                                if any(fid in p.name for fid in file_ids)
+                            ]
                         elif all_session_files and "[Attached:" in user_text:
                             # If UI attached a file in user_text, select the single latest uploaded file
                             target_files = [all_session_files[0]]
 
-                        if target_files and ("rag_agent" in user_text.lower() or "/rag" in user_text.lower()):
-                            user_text += f"\nFile Path: {str(target_files[0].resolve())}"
+                        if target_files and (
+                            "rag_agent" in user_text.lower()
+                            or "/rag" in user_text.lower()
+                        ):
+                            user_text += (
+                                f"\nFile Path: {str(target_files[0].resolve())}"
+                            )
                         else:
                             for fpath in target_files:
                                 doc = FileParserService.parse_file(fpath.name, fpath)
-                                file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
+                                file_contexts.append(
+                                    f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}"
+                                )
 
                             if file_contexts:
-                                context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
+                                context_block = (
+                                    "\n\n--- ATTACHED FILE CONTEXT ---\n"
+                                    + "\n\n".join(file_contexts)
+                                    + "\n-----------------------------\n"
+                                )
                                 user_text += context_block
 
-                    log_preview = user_text[:150] + "..." if len(user_text) > 150 else user_text
+                    log_preview = (
+                        user_text[:150] + "..." if len(user_text) > 150 else user_text
+                    )
                     logger.info(
                         f"[executor:loop] Message received | conversation_id={conversation_id!r} | message={log_preview!r}"
                     )
@@ -195,7 +223,14 @@ class SandboxedAgentExecutor:
                                 active_llm = self.llm_with_tools
                                 if "tools" in temp_cfg:
                                     # Instantiate tools for target agent if listed
-                                    tools_list = [cap.to_openai_tool() if hasattr(cap, "to_openai_tool") else cap for cap in self.tools_map.values()]
+                                    tools_list = [
+                                        (
+                                            cap.to_openai_tool()
+                                            if hasattr(cap, "to_openai_tool")
+                                            else cap
+                                        )
+                                        for cap in self.tools_map.values()
+                                    ]
                                     active_llm = self.llm.bind_tools(tools_list)
                                 logger.info(
                                     f"[executor:loop] Switched to agent '{temp_cfg.get('name', 'Custom')}' for single turn"
@@ -260,7 +295,12 @@ class SandboxedAgentExecutor:
                             continue
                     # ── Phase 1: Planning ──────────────────────────────────────────
                     # Keep query concise for PlannerAgent to prevent LLM compute errors on long documents
-                    planner_query = current_input if len(current_input) < 3000 else current_input[:3000] + "\n[... truncated file context for planner ...]"
+                    planner_query = (
+                        current_input
+                        if len(current_input) < 3000
+                        else current_input[:3000]
+                        + "\n[... truncated file context for planner ...]"
+                    )
 
                     await event_queue.put(
                         {
@@ -271,9 +311,17 @@ class SandboxedAgentExecutor:
                     )
 
                     try:
-                        if is_targeted_agent and isinstance(cmd_res, dict) and "target_agent" in cmd_res:
+                        if (
+                            is_targeted_agent
+                            and isinstance(cmd_res, dict)
+                            and "target_agent" in cmd_res
+                        ):
                             target_agent_id = cmd_res["target_agent"]
-                            from agent_studio.agents.planner.schemas import ExecutionPlan, ExecutionTask
+                            from agent_studio.agents.planner.schemas import (
+                                ExecutionPlan,
+                                ExecutionTask,
+                            )
+
                             plan = ExecutionPlan(
                                 goal=f"Execute query directly via {target_agent_id}",
                                 intent="Direct Agent Execution",
@@ -287,13 +335,15 @@ class SandboxedAgentExecutor:
                                         capability_type="agent",
                                         inputs={"query": current_input},
                                         dependencies=[],
-                                        requires_hitl=False
+                                        requires_hitl=False,
                                     )
                                 ],
-                                expected_output=f"Direct output from {target_agent_id}"
+                                expected_output=f"Direct output from {target_agent_id}",
                             )
                         else:
-                            plan = await self.planner.generate_plan(planner_query, chat_history=messages)
+                            plan = await self.planner.generate_plan(
+                                planner_query, chat_history=messages
+                            )
                     except Exception as plan_err:
                         logger.error(
                             f"[executor:planner] Failed to generate plan: {plan_err}"

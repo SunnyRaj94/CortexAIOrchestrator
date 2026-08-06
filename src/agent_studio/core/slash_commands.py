@@ -75,7 +75,9 @@ def _handle_help(args: str, context: dict) -> List[Dict[str, Any]]:
     ]
     for cmd in sorted(registry.all_commands(), key=lambda c: c.name):
         lines.append(f"| `{cmd.name}` | {cmd.description} | `{cmd.usage}` |")
-    lines.append("\n💡 *Tip: Run `/agents`, `/tools`, or `/mcps` for specialized breakdowns.*")
+    lines.append(
+        "\n💡 *Tip: Run `/agents`, `/tools`, or `/mcps` for specialized breakdowns.*"
+    )
     text = "\n".join(lines)
     return [
         {
