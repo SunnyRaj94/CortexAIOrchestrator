@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 from agent_studio.capabilities.base import Capability, CapabilityType
 from agent_studio.core.file_parser import FileParserService
-from agent_studio.core.config import settings
+from agent_studio.core.config import PROJECT_ROOT
 
 class DocumentReaderTool(Capability):
     id: str = "document_reader"
@@ -18,7 +18,7 @@ class DocumentReaderTool(Capability):
 
     def __init__(self, data_dir: Optional[Path] = None, **data):
         super().__init__(**data)
-        self.base_data_dir = data_dir or (settings.PROJECT_ROOT / "data" / "sessions")
+        self.base_data_dir = data_dir or (PROJECT_ROOT / "data" / "sessions")
 
     async def execute(
         self, inputs: Dict[str, Any], context: Dict[str, Any]
