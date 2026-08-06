@@ -132,8 +132,9 @@ class SandboxedAgentExecutor:
                         context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
                         user_text += context_block
 
+                    log_preview = user_text[:150] + "..." if len(user_text) > 150 else user_text
                     logger.info(
-                        f"[executor:loop] Message received | conversation_id={conversation_id!r} | message={user_text!r}"
+                        f"[executor:loop] Message received | conversation_id={conversation_id!r} | message={log_preview!r}"
                     )
 
                     # Emit user message event first
