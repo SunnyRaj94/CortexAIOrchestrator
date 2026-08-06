@@ -34,10 +34,16 @@ class PlannerAgent:
 
         response = await self.llm.ainvoke(messages)
         content = str(response.content).strip()
-        if content.startswith("```json"):
-            content = content.replace("```json", "").replace("```", "").strip()
-        elif content.startswith("```"):
-            content = content.replace("```", "").strip()
+        if "```json" in content:
+            content = content.split("```json")[1].split("```")[0].strip()
+        elif "```" in content:
+            content = content.split("```")[1].split("```")[0].strip()
+
+        # Extract outer JSON object
+        start_idx = content.find("{")
+        end_idx = content.rfind("}")
+        if start_idx != -1 and end_idx != -1:
+            content = content[start_idx : end_idx + 1]
 
         data = json.loads(content)
         return ExecutionPlan(**data)
