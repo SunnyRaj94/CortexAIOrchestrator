@@ -271,8 +271,29 @@ class SandboxedAgentExecutor:
                     )
 
                     try:
-                        planner_history = None if is_targeted_agent else messages
-                        plan = await self.planner.generate_plan(planner_query, chat_history=planner_history)
+                        if is_targeted_agent and isinstance(cmd_res, dict) and "target_agent" in cmd_res:
+                            target_agent_id = cmd_res["target_agent"]
+                            from agent_studio.agents.planner.schemas import ExecutionPlan, ExecutionTask
+                            plan = ExecutionPlan(
+                                goal=f"Execute query directly via {target_agent_id}",
+                                intent="Direct Agent Execution",
+                                needs_hitl=False,
+                                tasks=[
+                                    ExecutionTask(
+                                        id=f"task_{target_agent_id}",
+                                        title=f"Execute {target_agent_id}",
+                                        description=f"Run user query via target agent {target_agent_id}",
+                                        capability_id=target_agent_id,
+                                        capability_type="agent",
+                                        inputs={"query": current_input},
+                                        dependencies=[],
+                                        requires_hitl=False
+                                    )
+                                ],
+                                expected_output=f"Direct output from {target_agent_id}"
+                            )
+                        else:
+                            plan = await self.planner.generate_plan(planner_query, chat_history=messages)
                     except Exception as plan_err:
                         logger.error(
                             f"[executor:planner] Failed to generate plan: {plan_err}"
