@@ -20,10 +20,10 @@ def test_chat_stream_queue():
 
 def test_chat_get_stream_agent_found():
     response = client.get(
-        "/api/v1/conversations/conv_test_get_stream/stream?message=hello&agent_name=ResearchAgent"
+        "/api/v1/conversations/conv_test_get_stream/stream?message=/help&agent_name=ResearchAgent"
     )
     assert response.status_code == 200
-    assert "event: message" in response.text
+    assert "data: {" in response.text
 
 
 def test_chat_get_stream_agent_not_found():

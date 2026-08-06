@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from agent_studio.core.config import load_yaml_config, settings
-from agent_studio.agents.executor import SandboxedAgentExecutor
+# from agent_studio.agents.executor import SandboxedAgentExecutor
 from agent_studio.core.logging import logger
 
 router = APIRouter()
@@ -98,15 +98,17 @@ async def chat_get_stream(
             status_code=404, detail=f"Agent '{agent_name}' config not found."
         )
 
+    from agent_studio.runtime.agent_runtime import AgentRuntime
+
     agent_cfg = load_yaml_config(config_path)
-    executor = SandboxedAgentExecutor(agent_config=agent_cfg)
+    runtime = AgentRuntime(agent_config=agent_cfg)
 
     logger.info(
-        f"[GET /conversations/stream] Executor created, starting run_stream for conversation_id={conversation_id!r}"
+        f"[GET /conversations/stream] AgentRuntime created, starting run_stream for conversation_id={conversation_id!r}"
     )
 
     return StreamingResponse(
-        executor.run_stream(conversation_id=conversation_id, user_input=user_message),
+        runtime.run_stream(conversation_id=conversation_id, user_input=user_message),
         media_type="text/event-stream",
     )
 
