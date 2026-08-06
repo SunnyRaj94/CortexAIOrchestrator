@@ -254,7 +254,7 @@ class SandboxedAgentExecutor:
                     )
 
                     try:
-                        plan = await self.planner.generate_plan(planner_query)
+                        plan = await self.planner.generate_plan(planner_query, chat_history=messages)
                     except Exception as plan_err:
                         logger.error(
                             f"[executor:planner] Failed to generate plan: {plan_err}"
