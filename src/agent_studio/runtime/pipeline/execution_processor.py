@@ -6,9 +6,13 @@ from agent_studio.runtime.domain.request import ExecutionRequest
 from agent_studio.runtime.domain.plan import ExecutionPlan
 from agent_studio.runtime.domain.result import ExecutionResult, StepResult
 from agent_studio.orchestrator.engine import ExecutionEngine
-from agent_studio.agents.planner.schemas import ExecutionPlan as PlannerPlan, ExecutionTask
+from agent_studio.agents.planner.schemas import (
+    ExecutionPlan as PlannerPlan,
+    ExecutionTask,
+)
 from agent_studio.runtime.events.bus import EventBus
 from agent_studio.models.events import EventEnvelope
+
 
 class ExecutionProcessor(BaseProcessor):
     def __init__(self, engine: Optional[ExecutionEngine] = None):
@@ -18,7 +22,7 @@ class ExecutionProcessor(BaseProcessor):
         self,
         request: ExecutionRequest,
         plan: ExecutionPlan,
-        event_bus: Optional[EventBus] = None
+        event_bus: Optional[EventBus] = None,
     ) -> ExecutionResult:
         if plan.is_slash_command:
             return ExecutionResult(run_id=request.run_id, step_results=[], success=True)
@@ -39,14 +43,14 @@ class ExecutionProcessor(BaseProcessor):
                         description=s.tool_name,
                         capability_id=s.tool_name,
                         capability_type="tool",
-                        inputs=s.tool_input
+                        inputs=s.tool_input,
                     )
                 )
             planner_plan = PlannerPlan(
                 goal=request.query,
                 intent=request.query,
                 tasks=tasks,
-                expected_output="Synthesized response"
+                expected_output="Synthesized response",
             )
 
         context = {"conversation_id": request.conversation_id}
@@ -63,26 +67,42 @@ class ExecutionProcessor(BaseProcessor):
                             conversation_id=request.conversation_id,
                             run_id=request.run_id,
                             status="running",
-                            payload=ev
+                            payload=ev,
                         )
                     )
-                if event_type == "capability_completed":
+                if event_type in ("capability_finished", "capability_completed"):
                     step_results.append(
                         StepResult(
                             step_id=ev.get("task_id", ""),
                             output=ev.get("result"),
-                            success=True
+                            success=True,
                         )
                     )
+                elif event_type == "plan_completed" and not step_results and ev.get("results"):
+                    for task_id, res in ev["results"].items():
+                        step_results.append(
+                            StepResult(
+                                step_id=task_id,
+                                output=res,
+                                success=True,
+                            )
+                        )
                 elif event_type in ("task_failed", "capability_failed"):
                     step_results.append(
                         StepResult(
                             step_id=ev.get("task_id", ""),
                             output=None,
                             success=False,
-                            error=ev.get("error")
+                            error=ev.get("error"),
                         )
                     )
-            return ExecutionResult(run_id=request.run_id, step_results=step_results, success=True)
+            return ExecutionResult(
+                run_id=request.run_id, step_results=step_results, success=True
+            )
         except Exception as e:
-            return ExecutionResult(run_id=request.run_id, step_results=step_results, success=False, error=str(e))
+            return ExecutionResult(
+                run_id=request.run_id,
+                step_results=step_results,
+                success=False,
+                error=str(e),
+            )
