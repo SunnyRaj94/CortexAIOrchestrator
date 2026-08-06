@@ -9,14 +9,16 @@ router = APIRouter()
 async def list_tools() -> List[Dict[str, Any]]:
     # Introspect custom and builtin tools in the registry
     search_tool = CustomWebSearchTool()
+    args_schema = {}
+    if hasattr(search_tool, "args_schema") and search_tool.args_schema:
+        args_schema = search_tool.args_schema.model_json_schema()
+    elif hasattr(search_tool, "input_schema"):
+        args_schema = search_tool.input_schema
+
     return [
         {
-            "name": search_tool.name,
-            "description": search_tool.description,
-            "args_schema": (
-                search_tool.args_schema.model_json_schema()
-                if search_tool.args_schema
-                else {}
-            ),
+            "name": getattr(search_tool, "id", getattr(search_tool, "name", "web_search")),
+            "description": getattr(search_tool, "description", ""),
+            "args_schema": args_schema,
         }
     ]

@@ -3,7 +3,7 @@ import asyncio
 import json
 from unittest.mock import AsyncMock, patch
 from langchain_core.messages import AIMessage
-from agent_studio.agents.executor import SandboxedAgentExecutor
+from agent_studio.runtime.agent_runtime import AgentRuntime
 from agent_studio.core.config import load_yaml_config, settings
 from agent_studio.core.hitl import hitl_manager
 
@@ -17,7 +17,7 @@ async def test_web_search_hitl_flow():
     config_path = settings.get_config_path("agents/research_agent.yaml")
     agent_cfg = load_yaml_config(config_path)
 
-    executor = SandboxedAgentExecutor(agent_config=agent_cfg)
+    executor = AgentRuntime(agent_config=agent_cfg)
 
     # Mock LLM response to return a tool call to 'web_search' instead of reaching OpenAI API
     mock_response = AIMessage(
@@ -34,13 +34,27 @@ async def test_web_search_hitl_flow():
     # We mock ainvoke to return the tool call, then a second response for final result
     mock_final = AIMessage(content="Here are the results for FastAPI.")
 
-    # We patch ainvoke on the ChatOpenAI or executor's bound model
-    # ChatOpenAI with bound tools is a RunnableBinding
-    from langchain_core.runnables import RunnableBinding
+    from agent_studio.agents.planner.schemas import ExecutionPlan as PlannerPlan, ExecutionTask
+    from agent_studio.agents.planner.agent import PlannerAgent
 
-    async_mock_ainvoke = AsyncMock(side_effect=[mock_response, mock_final])
+    mock_plan = PlannerPlan(
+        goal="search",
+        intent="search",
+        tasks=[
+            ExecutionTask(
+                id="task_1",
+                title="Web Search",
+                description="search for fastapi",
+                capability_id="web_search",
+                capability_type="tool",
+                inputs={"query": "fastapi"},
+                requires_hitl=True
+            )
+        ],
+        expected_output="results"
+    )
 
-    with patch.object(RunnableBinding, "ainvoke", async_mock_ainvoke):
+    with patch.object(PlannerAgent, "generate_plan", AsyncMock(return_value=mock_plan)):
         # We will simulate a run stream request
         stream_generator = executor.run_stream(
             conversation_id="conv_test_123", user_input="search for fastapi on bing"
@@ -76,10 +90,10 @@ async def test_web_search_hitl_flow():
         assert req["tool_name"] == "web_search"
         assert req["args"] == {"query": "fastapi"}
 
-        # Mock actual search call return value
-        executor.tools_map["web_search"]._arun = AsyncMock(
-            return_value="FastAPI is a modern web framework."
-        )
+        from agent_studio.capabilities.registry import capability_registry
+        web_cap = capability_registry.get("web_search")
+        if web_cap:
+            object.__setattr__(web_cap, "execute", AsyncMock(return_value={"status": "success", "results": "FastAPI is a modern web framework."}))
 
         hitl_manager.resolve_request(request_id, approved=True)
 
@@ -94,6 +108,6 @@ async def test_web_search_hitl_flow():
             )
             print("EXCEPTION DETECTED:", exception_evt["payload"])
         assert "agent_started" in types
-        assert "agent_thinking" in types
-        assert "tool_started" in types
-        assert "agent_finished" in types
+        assert "agent_status" in types
+        assert "capability_started" in types
+        assert "agent_completed" in types
