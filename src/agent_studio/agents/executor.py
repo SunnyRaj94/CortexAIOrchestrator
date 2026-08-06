@@ -231,12 +231,12 @@ class SandboxedAgentExecutor:
                         {
                             "event_type": "planner_started",
                             "status": "running",
-                            "payload": {"query": current_input},
+                            "payload": {"query": user_text},
                         }
                     )
 
                     try:
-                        plan = await self.planner.generate_plan(current_input)
+                        plan = await self.planner.generate_plan(user_text)
                     except Exception as plan_err:
                         logger.error(
                             f"[executor:planner] Failed to generate plan: {plan_err}"
