@@ -7,6 +7,7 @@ from agent_studio.api.v1.agents import router as agents_router
 from agent_studio.api.v1.tools import router as tools_router
 from agent_studio.api.v1.mcp import router as mcp_router
 from agent_studio.api.v1.users import router as users_router
+from agent_studio.api.v1.files import router as files_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(chat_router)
@@ -17,3 +18,4 @@ api_v1_router.include_router(conversations_router)
 api_v1_router.include_router(agents_router)
 api_v1_router.include_router(tools_router)
 api_v1_router.include_router(mcp_router)
+api_v1_router.include_router(files_router)
