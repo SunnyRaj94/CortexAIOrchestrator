@@ -66,9 +66,21 @@ class FileParserService:
                     text_content = f"[PPTX Parsing Failed: {str(e)}]"
             elif ext in [".png", ".jpg", ".jpeg", ".webp"]:
                 import base64
-                encoded_b64 = base64.b64encode(file_path.read_bytes()).decode("utf-8")
-                mime_type = "image/png" if ext == ".png" else "image/jpeg" if ext in [".jpg", ".jpeg"] else "image/webp"
-                text_content = f"data:{mime_type};base64,{encoded_b64}"
+                import io
+                try:
+                    from PIL import Image
+                    img = Image.open(file_path)
+                    img.thumbnail((1024, 1024))
+                    if img.mode in ("RGBA", "P"):
+                        img = img.convert("RGB")
+                    buffer = io.BytesIO()
+                    img.save(buffer, format="JPEG", quality=80)
+                    encoded_b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+                    text_content = f"data:image/jpeg;base64,{encoded_b64}"
+                except Exception:
+                    encoded_b64 = base64.b64encode(file_path.read_bytes()).decode("utf-8")
+                    mime_type = "image/png" if ext == ".png" else "image/jpeg" if ext in [".jpg", ".jpeg"] else "image/webp"
+                    text_content = f"data:{mime_type};base64,{encoded_b64}"
             else:
                 text_content = file_path.read_text(encoding="utf-8", errors="ignore")
         except Exception as e:

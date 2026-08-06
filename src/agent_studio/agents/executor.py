@@ -116,11 +116,17 @@ class SandboxedAgentExecutor:
                     session_files_dir = Path("data/sessions") / conversation_id / "files"
                     file_contexts = []
                     if session_files_dir.exists():
-                        for fpath in session_files_dir.glob("*"):
-                            # Attach file if file_ids matches OR if file_ids is empty and files exist in session_files_dir
-                            if not file_ids or any(fid in fpath.name for fid in file_ids):
-                                doc = FileParserService.parse_file(fpath.name, fpath)
-                                file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
+                        all_session_files = sorted(session_files_dir.glob("*"), key=lambda p: p.stat().st_mtime, reverse=True)
+                        target_files = []
+                        if file_ids:
+                            target_files = [p for p in all_session_files if any(fid in p.name for fid in file_ids)]
+                        elif all_session_files and "[Attached:" in user_text:
+                            # If UI attached a file in user_text, select the single latest uploaded file
+                            target_files = [all_session_files[0]]
+
+                        for fpath in target_files:
+                            doc = FileParserService.parse_file(fpath.name, fpath)
+                            file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
 
                     if file_contexts:
                         context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
