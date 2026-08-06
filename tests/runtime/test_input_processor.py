@@ -13,7 +13,7 @@ async def test_input_processor_hydration():
 
     processor = InputProcessor(session_manager=session_manager)
     req = await processor.process(
-        conversation_id="conv_test",
+        conversation_id="conv_test_input_proc_unique",
         session_id="ses_test",
         run_id="run_test",
         user_input={"message": "New query", "file_ids": []},

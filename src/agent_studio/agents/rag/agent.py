@@ -96,20 +96,21 @@ Respond strictly with a JSON object:
         # Handle active HITL confirmation state
         if user_confirmation is not None and "active_op" in self.pending_confirmations:
             op_data = self.pending_confirmations.pop("active_op")
+            idx_name = op_data.get("index_name") or "financial"
             if user_confirmation:
                 if op_data["type"] == "delete":
                     deleted = self.mcp_server.engine.delete_document(
-                        op_data["doc_name"], op_data["index_name"]
+                        op_data["doc_name"], idx_name
                     )
-                    return f"Successfully deleted document '{op_data['doc_name']}' ({deleted} chunks removed) from index '{op_data['index_name']}'."
+                    return f"Successfully deleted document '{op_data['doc_name']}' ({deleted} chunks removed) from index '{idx_name}'."
                 elif op_data["type"] == "update":
                     self.mcp_server.engine.delete_document(
-                        op_data["doc_name"], op_data["index_name"]
+                        op_data["doc_name"], idx_name
                     )
                     added = self.mcp_server.engine.store_document(
-                        op_data["file_path"], op_data["index_name"]
+                        op_data["file_path"], idx_name
                     )
-                    return f"Successfully updated document '{op_data['doc_name']}' ({added} new chunks added) in index '{op_data['index_name']}'."
+                    return f"Successfully updated document '{op_data['doc_name']}' ({added} new chunks added) in index '{idx_name}'."
             else:
                 return "Operation cancelled by user."
 
