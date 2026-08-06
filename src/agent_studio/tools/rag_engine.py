@@ -5,20 +5,25 @@ import chromadb
 from sentence_transformers import SentenceTransformer, CrossEncoder
 from agent_studio.tools.rag_parser import parse_document
 
+MODEL_CACHE_DIR = "data/models/huggingface"
+os.makedirs(MODEL_CACHE_DIR, exist_ok=True)
+os.environ["HF_HOME"] = MODEL_CACHE_DIR
+os.environ["TRANSFORMERS_CACHE"] = MODEL_CACHE_DIR
+
 _MODEL_CACHE: Dict[str, Any] = {}
 
 
 def get_cached_sentence_transformer(model_name: str) -> SentenceTransformer:
     if model_name not in _MODEL_CACHE:
         _MODEL_CACHE[model_name] = SentenceTransformer(
-            model_name, trust_remote_code=True
+            model_name, trust_remote_code=True, cache_folder=MODEL_CACHE_DIR
         )
     return _MODEL_CACHE[model_name]
 
 
 def get_cached_cross_encoder(model_name: str) -> CrossEncoder:
     if model_name not in _MODEL_CACHE:
-        _MODEL_CACHE[model_name] = CrossEncoder(model_name)
+        _MODEL_CACHE[model_name] = CrossEncoder(model_name, max_length=512)
     return _MODEL_CACHE[model_name]
 
 
@@ -30,9 +35,30 @@ class RAGEngine:
         reranker_model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2",
     ):
         os.makedirs(chroma_db_path, exist_ok=True)
-        self.client = chromadb.PersistentClient(path=chroma_db_path)
-        self.embedding_model = get_cached_sentence_transformer(embedding_model_name)
-        self.reranker = get_cached_cross_encoder(reranker_model_name)
+        self.chroma_db_path = chroma_db_path
+        self.embedding_model_name = embedding_model_name
+        self.reranker_model_name = reranker_model_name
+        self._client = None
+        self._embedding_model = None
+        self._reranker = None
+
+    @property
+    def client(self):
+        if not self._client:
+            self._client = chromadb.PersistentClient(path=self.chroma_db_path)
+        return self._client
+
+    @property
+    def embedding_model(self) -> SentenceTransformer:
+        if not self._embedding_model:
+            self._embedding_model = get_cached_sentence_transformer(self.embedding_model_name)
+        return self._embedding_model
+
+    @property
+    def reranker(self) -> CrossEncoder:
+        if not self._reranker:
+            self._reranker = get_cached_cross_encoder(self.reranker_model_name)
+        return self._reranker
 
     def _get_collection(self, index_name: str):
         return self.client.get_or_create_collection(name=index_name)
