@@ -1,5 +1,5 @@
 import json
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from langchain_core.messages import SystemMessage, HumanMessage
 from agent_studio.providers.llm.openai_provider import OpenAIProvider
 from agent_studio.capabilities.registry import capability_registry
@@ -27,7 +27,9 @@ class PlannerAgent:
                     messages.append(m)
 
         # Add current user query if not already the last message in chat_history
-        if not chat_history or (chat_history and getattr(chat_history[-1], "content", "") != user_query):
+        if not chat_history or (
+            chat_history and getattr(chat_history[-1], "content", "") != user_query
+        ):
             messages.append(HumanMessage(content=user_query))
 
         response = await self.llm.ainvoke(messages)
