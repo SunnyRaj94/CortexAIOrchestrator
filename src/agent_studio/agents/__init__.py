@@ -26,7 +26,8 @@ class SubAgentCapability(Capability):
 
             agent = RagAgent()
             query = inputs.get("query", "")
-            res = agent.process_query(query)
+            user_conf = context.get("user_confirmation") if context else None
+            res = agent.process_query(query, user_confirmation=user_conf)
             return {
                 "status": "success",
                 "agent": "RagAgent",

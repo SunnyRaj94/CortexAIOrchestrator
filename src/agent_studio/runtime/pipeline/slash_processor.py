@@ -36,6 +36,7 @@ class SlashProcessor(BaseProcessor):
             # Update request query so downstream synthesis uses the actual user query
             request.query = user_message
 
+            is_delete_op = any(w in user_message.lower() for w in ["delete", "remove", "drop", "purge"])
             return ExecutionPlan(
                 plan_id=f"plan_agent_{request.run_id}",
                 steps=[
@@ -57,7 +58,7 @@ class SlashProcessor(BaseProcessor):
                             "capability_id": target_agent_id,
                             "capability_type": "agent",
                             "inputs": {"query": user_message},
-                            "requires_hitl": False,
+                            "requires_hitl": is_delete_op,
                         }
                     ],
                     "expected_output": f"Direct output from {target_agent_id}",

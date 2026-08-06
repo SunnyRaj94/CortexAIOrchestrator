@@ -53,6 +53,7 @@ class ExecutionEngine:
                         "reason": "Execution rejected by user approval.",
                     }
                     continue
+                context["user_confirmation"] = True
 
             yield {
                 "event": "capability_started",
