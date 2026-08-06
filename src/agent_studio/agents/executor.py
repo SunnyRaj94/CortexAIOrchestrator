@@ -111,20 +111,19 @@ class SandboxedAgentExecutor:
                     else:
                         user_text = str(current_input)
 
-                    if file_ids:
-                        from agent_studio.core.file_parser import FileParserService
-                        session_files_dir = Path("data/sessions") / conversation_id / "files"
-                        file_contexts = []
-                        if session_files_dir.exists():
-                            for fpath in session_files_dir.glob("*"):
-                                for fid in file_ids:
-                                    if fid in fpath.name:
-                                        doc = FileParserService.parse_file(fid, fpath)
-                                        file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
+                    from agent_studio.core.file_parser import FileParserService
+                    session_files_dir = Path("data/sessions") / conversation_id / "files"
+                    file_contexts = []
+                    if session_files_dir.exists():
+                        for fpath in session_files_dir.glob("*"):
+                            # Attach file if file_ids matches OR if file_ids is empty and files exist in session_files_dir
+                            if not file_ids or any(fid in fpath.name for fid in file_ids):
+                                doc = FileParserService.parse_file(fpath.name, fpath)
+                                file_contexts.append(f"[File: {doc.filename} | ID: {doc.file_id}]\n{doc.text_content}")
 
-                        if file_contexts:
-                            context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
-                            user_text += context_block
+                    if file_contexts:
+                        context_block = "\n\n--- ATTACHED FILE CONTEXT ---\n" + "\n\n".join(file_contexts) + "\n-----------------------------\n"
+                        user_text += context_block
 
                     logger.info(
                         f"[executor:loop] Message received | conversation_id={conversation_id!r} | message={user_text!r}"
