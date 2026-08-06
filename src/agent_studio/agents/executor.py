@@ -77,6 +77,14 @@ class SandboxedAgentExecutor:
 
         messages = [SystemMessage(content=self.system_prompt)]
 
+        # Hydrate past conversation history via abstracted SessionManagerInterface
+        past_history = await self.session_manager.get_chat_history(conversation_id)
+        if past_history:
+            messages.extend(past_history)
+            logger.info(
+                f"[executor] Hydrated {len(past_history)} past messages for conversation_id={conversation_id!r}"
+            )
+
         # Get conversation queue
         user_msg_queue = session_queue_manager.get_queue(conversation_id)
         logger.debug(
