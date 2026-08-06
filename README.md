@@ -58,6 +58,21 @@ N --> O
 
 ---
 
+## 🤖 Agent Directory
+
+Agent Studio Backend supports modular specialized agents. Each agent has its own configuration in `configs/local/agents/` and can be invoked either directly via slash commands (e.g. `/agent <agent_name> <message>`) or orchestrated asynchronously by the Global Planner.
+
+For detailed agent documentation, configuration specs, and usage examples, see **[docs/agents/README.md](docs/agents/README.md)**:
+
+| Agent Name | Description | Configuration File | Specification & Guide |
+|---|---|---|---|
+| **RagAgent** | Document storage, multi-index ChromaDB vector DB, local re-ranking (`nomic-embed-text` + `CrossEncoder`), & HITL CRUD workflow | [`configs/local/agents/rag_agent.yaml`](configs/local/agents/rag_agent.yaml) | 👉 **[docs/agents/RAG_AGENT.md](docs/agents/RAG_AGENT.md)** |
+| **GlobalPlannerAgent** | System query decomposition, DAG task planning, & capability orchestration | [`configs/local/agents/global_planner_agent.yaml`](configs/local/agents/global_planner_agent.yaml) | 👉 **[docs/agents/GLOBAL_PLANNER_AGENT.md](docs/agents/GLOBAL_PLANNER_AGENT.md)** |
+| **ResearchAgent** | Technical web browsing, DuckDuckGo search, & information synthesis | [`configs/local/agents/research_agent.yaml`](configs/local/agents/research_agent.yaml) | 👉 **[docs/agents/RESEARCH_AGENT.md](docs/agents/RESEARCH_AGENT.md)** |
+| **BillingAgent** | Billing, invoice query, & account subscription assistant | [`configs/local/agents/billing_agent.yaml`](configs/local/agents/billing_agent.yaml) | 👉 **[docs/agents/BILLING_AGENT.md](docs/agents/BILLING_AGENT.md)** |
+
+---
+
 ## 🏗️ Project Architecture
 
 ```
