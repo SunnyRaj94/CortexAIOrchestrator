@@ -36,7 +36,9 @@ class SlashProcessor(BaseProcessor):
             # Update request query so downstream synthesis uses the actual user query
             request.query = user_message
 
-            is_delete_op = any(w in user_message.lower() for w in ["delete", "remove", "drop", "purge"])
+            is_delete_op = any(
+                w in user_message.lower() for w in ["delete", "remove", "drop", "purge"]
+            )
             return ExecutionPlan(
                 plan_id=f"plan_agent_{request.run_id}",
                 steps=[

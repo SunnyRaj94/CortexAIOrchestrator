@@ -189,9 +189,7 @@ Respond strictly with a JSON object:
             )
             index_name = intent_res.get("index_name") or "financial"
             if user_confirmation is True:
-                deleted = self.mcp_server.engine.delete_document(
-                    doc_name, index_name
-                )
+                deleted = self.mcp_server.engine.delete_document(doc_name, index_name)
                 return f"Successfully deleted document '{doc_name}' ({deleted} chunks removed) from index '{index_name}'."
             elif user_confirmation is False:
                 return "Operation cancelled by user."

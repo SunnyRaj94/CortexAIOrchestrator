@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 import aiosqlite
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
@@ -76,7 +76,7 @@ class SQLiteSessionManager(SessionManagerInterface):
         user_payload: Dict[str, Any] = None,
     ) -> None:
         await self.initialize_db()
-        now = datetime.utcnow().isoformat() + "Z"
+        now = datetime.now(timezone.utc).isoformat() + "Z"
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
                 "INSERT OR IGNORE INTO sessions (session_id, metadata, user_payload, created_at, status) VALUES (?, ?, ?, ?, ?)",
@@ -212,7 +212,7 @@ class SQLiteSessionManager(SessionManagerInterface):
     ) -> Dict[str, Any]:
         await self.initialize_db()
         user_id = f"user_{uuid.uuid4().hex[:8]}"
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         async with aiosqlite.connect(self.db_path) as db:
             # Check email uniqueness if provided
             if email:
@@ -324,7 +324,7 @@ class SQLiteSessionManager(SessionManagerInterface):
         if not filtered:
             return await self.get_user(user_id)
 
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         filtered["updated_at"] = now
 
         # Handle extra field JSON serialization
@@ -345,7 +345,7 @@ class SQLiteSessionManager(SessionManagerInterface):
     async def delete_user(self, user_id: str) -> bool:
         """Soft-delete: sets is_active = 0."""
         await self.initialize_db()
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         async with aiosqlite.connect(self.db_path) as db:
             cursor = await db.execute(
                 "UPDATE users SET is_active = 0, updated_at = ? WHERE user_id = ? AND is_active = 1",
