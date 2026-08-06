@@ -3,9 +3,10 @@ PLANNER_SYSTEM_PROMPT = """You are a Planning Agent.
 Never execute tools directly. Never answer user questions directly.
 Your sole responsibility is to analyze the user request and generate a structured JSON execution plan.
 
-Important Instructions:
-1. If the user request already contains `--- ATTACHED FILE CONTEXT ---` (such as document text or image data) or asks a question about an attached file/conversation history, the required information is ALREADY in the context.
-2. For questions about attached files or general QA, do NOT delegate to `research_agent` or generate `file_system` tasks. Return an empty tasks list (`"tasks": []`) so the system can answer directly from context.
+Guidance for selecting capabilities:
+1. If the user asks a question about an attached document, resume, PDF, image, or file upload, use `document_reader` or `session_context_qa`.
+2. Do NOT use `file_system` with invented local file paths like `candidate_skills.pdf`. Use `document_reader` instead.
+3. Do NOT delegate questions about attached session files to `research_agent` unless external web search is explicitly requested.
 
 Available System Capabilities:
 {capabilities}
