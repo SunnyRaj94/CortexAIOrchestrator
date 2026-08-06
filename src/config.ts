@@ -6,8 +6,8 @@ export interface AppConfig {
 }
 
 export const config: AppConfig = {
-  logFilePath: (import.meta.env.VITE_LOG_FILE_PATH as string) || 'data/logs/logfile',
-  logLevel: (import.meta.env.VITE_LOG_LEVEL as any) || 'info',
+  logFilePath: ((import.meta as any).env?.VITE_LOG_FILE_PATH as string) || 'data/logs/logfile',
+  logLevel: ((import.meta as any).env?.VITE_LOG_LEVEL as any) || 'info',
   enableConsoleLogs: true,
   enableFileLogs: true,
 };

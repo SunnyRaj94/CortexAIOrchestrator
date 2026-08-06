@@ -104,9 +104,17 @@ export interface TelemetryEvent {
   payload: any;
 }
 
+export interface AttachedFile {
+  id?: string;
+  name: string;
+  size: string;
+  status: 'uploading' | 'ready' | 'error';
+}
+
 export interface UserMessagePayload {
   content: string;
   role: 'user';
+  file_ids?: string[];
 }
 
 export interface AgentMessagePayload {

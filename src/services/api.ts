@@ -274,21 +274,46 @@ export const api = {
     mockConversations = mockConversations.filter((c) => c.id !== sessionId && c.session_id !== sessionId);
   },
 
+  // Upload File: POST /api/v1/files/upload
+  uploadFile: async (file: File, conversationId?: string): Promise<{ id: string; name: string; size: string }> => {
+    if (isMock()) {
+      await new Promise((res) => setTimeout(res, 400));
+      return {
+        id: `file_${Math.random().toString(36).substring(2, 9)}`,
+        name: file.name,
+        size: `${(file.size / 1024).toFixed(1)} KB`,
+      };
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    if (conversationId) {
+      formData.append('conversation_id', conversationId);
+    }
+    const response = await fetch(`${getBaseUrl()}/api/v1/files/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!response.ok) throw new Error('File upload failed');
+    return response.json();
+  },
+
   // 4. Chat & Streaming (SSE): POST /api/v1/chat/stream
   sendMessage: async (
     conversationId: string,
     message: string,
     agentName: string = 'ResearchAgent',
-    userPayload?: UserPayload
+    userPayload?: UserPayload,
+    fileIds?: string[]
   ): Promise<void> => {
-    await api.sendStreamMessage(conversationId, message, agentName, userPayload);
+    await api.sendStreamMessage(conversationId, message, agentName, userPayload, fileIds);
   },
 
   sendStreamMessage: async (
     conversationId: string,
     message: string,
     agentName: string = 'ResearchAgent',
-    userPayload?: UserPayload
+    userPayload?: UserPayload,
+    fileIds?: string[]
   ): Promise<{ status: string; conversation_id: string }> => {
     if (!isMock()) {
       const response = await fetch(`${getBaseUrl()}/api/v1/chat/stream`, {
@@ -299,6 +324,7 @@ export const api = {
           message,
           agent_name: agentName,
           user_payload: userPayload,
+          file_ids: fileIds,
         }),
       });
       if (!response.ok) throw new Error('Failed to send stream message');

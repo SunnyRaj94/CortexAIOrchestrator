@@ -26,8 +26,20 @@ export const ExecutionTimeline: React.FC<ExecutionTimelineProps> = ({ events }) 
     let icon = Circle;
     let status: 'completed' | 'running' | 'failed' | 'pending' = 'completed';
 
-    if (evt.event_type.startsWith('tool_')) {
-      title = `Tool Execution: ${evt.payload?.name || evt.payload?.tool || 'System Action'}`;
+    if (evt.event_type === 'user_message' || evt.event_type === 'user_prompt') {
+      title = `User Prompt: "${(evt.payload?.content || evt.payload?.text || evt.payload?.prompt || '').slice(0, 30)}"`;
+      icon = Circle;
+    } else if (evt.event_type === 'agent_response' || evt.event_type === 'agent_message') {
+      title = `Agent Output: "${(evt.payload?.content || evt.payload?.text || evt.payload?.response || '').slice(0, 30)}"`;
+      icon = Cpu;
+    } else if (evt.event_type === 'agent_started') {
+      title = `Agent Run Started (${evt.payload?.agent_name || 'Agent'})`;
+      icon = Cpu;
+    } else if (evt.event_type === 'agent_finished') {
+      title = 'Agent Execution Finished';
+      icon = CheckCircle2;
+    } else if (evt.event_type.startsWith('tool_')) {
+      title = `Tool Execution: ${evt.payload?.name || evt.payload?.tool_name || evt.payload?.tool || 'System Action'}`;
       icon = Wrench;
       if (evt.event_type === 'tool_failed') status = 'failed';
     } else if (evt.event_type === 'hitl_request') {

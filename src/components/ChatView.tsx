@@ -3,7 +3,7 @@ import { useAppStore } from '../store/useAppStore';
 import { useUserStore } from '../store/userStore';
 import { api } from '../services/api';
 import { logger } from '../services/logger';
-import { TelemetryEvent } from '../services/types';
+import { TelemetryEvent, AttachedFile } from '../services/types';
 import { HeaderNav } from './HeaderNav';
 import { StatusBar } from './StatusBar';
 import { ExecutionTimeline } from './ExecutionTimeline';
@@ -48,7 +48,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const currentUser = useUserStore((state) => state.currentUser);
 
   const [inputMessage, setInputMessage] = useState('');
-  const [attachedFiles, setAttachedFiles] = useState<{ name: string; size: string }[]>([]);
+  const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [hitlInputs, setHitlInputs] = useState<Record<string, Record<string, any>>>({});
   const [emptyConvTitle, setEmptyConvTitle] = useState('');
@@ -71,6 +71,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   useEffect(() => {
     if (!activeConversationId || isMockMode) return;
     setStreaming(true);
+    logger.info('Started SSE event stream', { activeConversationId });
     const cleanup = api.streamConversationEvents(
       activeConversationId,
       (evt) => { addEvent(evt); },
@@ -137,8 +138,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
     );
   }
 
-
-
   // In mock mode we still provide a manual trigger to simulate a run
   const triggerSimulationRun = (promptText?: string) => {
     setStreaming(true);
@@ -152,9 +151,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
     );
   };
 
-  const handleSendMessageWithContent = async (text: string, files: { name: string; size: string }[] = []) => {
+  const handleSendMessageWithContent = async (text: string, files: AttachedFile[] = []) => {
     if (!text.trim() && files.length === 0) return;
 
+    const fileIds = files.map(f => f.id).filter((id): id is string => Boolean(id));
     const messageText = text + (files.length > 0 ? `\n\n[Attached: ${files.map(f => f.name).join(', ')}]` : '');
 
     setInputMessage('');
@@ -168,7 +168,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       timestamp: new Date().toISOString(),
       event_type: 'user_message',
       status: 'completed',
-      payload: { role: 'user', content: messageText },
+      payload: { role: 'user', content: messageText, file_ids: fileIds.length > 0 ? fileIds : undefined },
     };
     addEvent(userEvent);
 
@@ -192,7 +192,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
               email: currentUser.email,
               role: currentUser.role,
             }
-          : undefined
+          : undefined,
+        fileIds.length > 0 ? fileIds : undefined
       );
 
       // Listen for incoming live SSE stream without passing prompt parameter to avoid double triggering
@@ -224,25 +225,48 @@ export const ChatView: React.FC<ChatViewProps> = ({
     setIsDragging(false);
   };
 
+  const uploadRawFiles = async (rawFiles: File[]) => {
+    for (const file of rawFiles) {
+      const initialEntry: AttachedFile = {
+        name: file.name,
+        size: `${(file.size / 1024).toFixed(1)} KB`,
+        status: 'uploading',
+      };
+      setAttachedFiles(prev => [...prev, initialEntry]);
+
+      try {
+        const uploaded = await api.uploadFile(file, activeConversationId || undefined);
+        setAttachedFiles(prev =>
+          prev.map((item) =>
+            item.name === file.name && item.status === 'uploading'
+              ? { ...item, id: uploaded.id, size: uploaded.size, status: 'ready' }
+              : item
+          )
+        );
+      } catch (err) {
+        console.error('Failed to upload file:', file.name, err);
+        setAttachedFiles(prev =>
+          prev.map((item) =>
+            item.name === file.name && item.status === 'uploading'
+              ? { ...item, status: 'error' }
+              : item
+          )
+        );
+      }
+    }
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const filesList = Array.from(e.dataTransfer.files).map(file => ({
-        name: file.name,
-        size: `${(file.size / 1024).toFixed(1)} KB`
-      }));
-      setAttachedFiles(prev => [...prev, ...filesList]);
+      uploadRawFiles(Array.from(e.dataTransfer.files));
     }
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      const filesList = Array.from(e.target.files).map(file => ({
-        name: file.name,
-        size: `${(file.size / 1024).toFixed(1)} KB`
-      }));
-      setAttachedFiles(prev => [...prev, ...filesList]);
+      uploadRawFiles(Array.from(e.target.files));
     }
   };
 

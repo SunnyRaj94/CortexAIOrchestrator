@@ -39,49 +39,30 @@ function deduplicateEvents(eventsList: TelemetryEvent[]): TelemetryEvent[] {
   for (const evt of eventsList) {
     if (!evt) continue;
 
-    // 1. Check exact event_id match
+    // 1. If event has event_id, check for exact ID match first
     if (evt.event_id) {
-      const existingIndex = result.findIndex((e) => e.event_id === evt.event_id);
-      if (existingIndex !== -1) {
-        result[existingIndex] = { ...result[existingIndex], ...evt };
+      const idx = result.findIndex((e) => e.event_id === evt.event_id);
+      if (idx !== -1) {
+        result[idx] = {
+          ...result[idx],
+          ...evt,
+          payload: { ...(result[idx].payload || {}), ...(evt.payload || {}) }
+        };
         continue;
       }
     }
 
-    // 2. Check user message content match
+    // 2. Deduplicate optimistic user messages with identical content
     const isUser = evt.event_type === 'user_message' || evt.event_type === 'user_prompt';
-    const content = evt.payload?.content || evt.payload?.text;
+    const content = evt.payload?.content || evt.payload?.text || evt.payload?.prompt;
     if (isUser && content) {
-      const existingUserIdx = result.findIndex(
-        (e) => (e.event_type === 'user_message' || e.event_type === 'user_prompt') &&
-               (e.payload?.content === content || e.payload?.text === content)
-      );
-      if (existingUserIdx !== -1) {
-        result[existingUserIdx] = { ...result[existingUserIdx], ...evt };
-        continue;
-      }
-    }
-
-    // 3. Check agent message response content match
-    const isAgent = evt.event_type === 'agent_message' || evt.event_type === 'agent_response';
-    if (isAgent && content) {
-      const existingAgentIdx = result.findIndex(
-        (e) => (e.event_type === 'agent_message' || e.event_type === 'agent_response') &&
-               (e.payload?.content === content || e.payload?.text === content)
-      );
-      if (existingAgentIdx !== -1) {
-        result[existingAgentIdx] = { ...result[existingAgentIdx], ...evt };
-        continue;
-      }
-    }
-
-    // 4. Check agent_started / agent_finished markers per run_id
-    if ((evt.event_type === 'agent_started' || evt.event_type === 'agent_finished') && evt.run_id) {
-      const existingMarkerIdx = result.findIndex(
-        (e) => e.event_type === evt.event_type && e.run_id === evt.run_id
-      );
-      if (existingMarkerIdx !== -1) {
-        result[existingMarkerIdx] = { ...result[existingMarkerIdx], ...evt };
+      const userIdx = result.findIndex((e) => {
+        const eIsUser = e.event_type === 'user_message' || e.event_type === 'user_prompt';
+        const eContent = e.payload?.content || e.payload?.text || e.payload?.prompt;
+        return eIsUser && eContent === content;
+      });
+      if (userIdx !== -1) {
+        result[userIdx] = { ...result[userIdx], ...evt };
         continue;
       }
     }
@@ -162,10 +143,15 @@ export const useAppStore = create<AppState>((set) => ({
     set({ isLoadingEvents: true });
     try {
       const fetched = await api.getConversationEvents(id);
-      set({
-        events: fetched,
+      // Ignore stale responses if the active conversation changed while the fetch was in flight.
+      if (useAppStore.getState().activeConversationId !== id) {
+        set({ isLoadingEvents: false });
+        return;
+      }
+      set((state) => ({
+        events: deduplicateEvents([...fetched, ...state.events]),
         isLoadingEvents: false,
-      });
+      }));
     } catch (error) {
       console.error('Error loading static events:', error);
       set({ isLoadingEvents: false });
@@ -235,7 +221,7 @@ export const useAppStore = create<AppState>((set) => ({
             const freshEvents = await api.getConversationEvents(currentActiveId);
             if (freshEvents && freshEvents.length > 0) {
               set((state) => ({
-                events: deduplicateEvents([...state.events, ...freshEvents]),
+                events: deduplicateEvents([...freshEvents, ...state.events]),
               }));
             }
           } catch (err) {

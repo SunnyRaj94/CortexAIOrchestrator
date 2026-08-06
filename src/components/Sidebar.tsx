@@ -57,7 +57,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
 
   const handleSelect = (id: string) => {
     setActiveConversationId(id);
-    loadStaticEvents(id);
   };
 
   const isMockMode = !(window as any).ENV?.API_BASE_URL || (window as any).ENV.API_BASE_URL === 'mock';
