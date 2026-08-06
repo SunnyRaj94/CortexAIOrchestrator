@@ -32,3 +32,26 @@ def test_agents_plural_delegation_with_args():
     assert isinstance(result, dict)
     assert result["target_agent"] == "research_agent"
     assert result["user_message"] == "what is the weather in Delhi?"
+
+
+@pytest.mark.asyncio
+async def test_slash_processor_target_agent_execution_plan():
+    from agent_studio.runtime.pipeline.slash_processor import SlashProcessor
+    from agent_studio.runtime.domain.request import ExecutionRequest
+
+    sp = SlashProcessor()
+    req = ExecutionRequest(
+        conversation_id="conv_1",
+        session_id="ses_1",
+        run_id="run_1",
+        query="/agents rag_agent what are the number of docs i have ?",
+    )
+
+    plan = await sp.process(req)
+    assert plan is not None
+    assert plan.is_slash_command is False
+    assert len(plan.steps) == 1
+    assert plan.steps[0].tool_name == "rag_agent"
+    assert plan.steps[0].tool_input == {"query": "what are the number of docs i have ?"}
+    assert req.query == "what are the number of docs i have ?"
+

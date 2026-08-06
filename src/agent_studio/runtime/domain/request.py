@@ -2,12 +2,14 @@ from dataclasses import dataclass, field
 from typing import List, Dict, Any
 from langchain_core.messages import BaseMessage
 
+
 @dataclass
 class AttachmentContext:
     file_id: str
     path: str
     content: str
     metadata: Dict[str, Any] = field(default_factory=dict)
+
 
 @dataclass
 class ExecutionRequest:

@@ -36,7 +36,11 @@ class ResponseSynthesizer(BaseProcessor):
             prompt = f"""User Request: {request.query}
 Execution Task Outputs: {outputs_str}
 
-Provide a clear, direct, well-structured, and helpful Markdown answer to the user's request based on the execution task outputs above. Do NOT output raw JSON dictionaries. Use markdown headers, bullet points, and formatting."""
+Provide a clear, direct, polite, well-structured markdown response to answer the user's request based on the execution outputs above.
+CRITICAL INSTRUCTIONS:
+- Return ONLY the final answer intended for the end user.
+- Do NOT output any "Execution Summary", "Status", "Agent Used", or internal debugging details.
+- Do NOT output raw JSON dictionaries."""
             response_msg = await self.llm.ainvoke(prompt)
             content = (
                 response_msg.content
@@ -45,15 +49,40 @@ Provide a clear, direct, well-structured, and helpful Markdown answer to the use
             )
 
         if event_bus:
+            # Emit agent_completed event for pipeline completion checks
             await event_bus.publish(
                 EventEnvelope(
                     event_id=f"evt_{uuid.uuid4().hex[:8]}",
                     event_type="agent_completed",
-                    session_id=request.session_id,
+                    session_id=request.conversation_id,
                     conversation_id=request.conversation_id,
                     run_id=request.run_id,
                     status="completed",
                     payload={"content": content},
+                )
+            )
+            # Emit legacy agent_response event for UI rendering
+            await event_bus.publish(
+                EventEnvelope(
+                    event_id=f"evt_{uuid.uuid4().hex[:8]}",
+                    event_type="agent_response",
+                    session_id=request.conversation_id,
+                    conversation_id=request.conversation_id,
+                    run_id=request.run_id,
+                    status="completed",
+                    payload={"content": content},
+                )
+            )
+            # Emit agent_finished event for DB history hydration
+            await event_bus.publish(
+                EventEnvelope(
+                    event_id=f"evt_{uuid.uuid4().hex[:8]}",
+                    event_type="agent_finished",
+                    session_id=request.conversation_id,
+                    conversation_id=request.conversation_id,
+                    run_id=request.run_id,
+                    status="completed",
+                    payload={"response": content},
                 )
             )
 

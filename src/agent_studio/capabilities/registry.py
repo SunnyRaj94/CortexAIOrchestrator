@@ -10,7 +10,18 @@ class CapabilityRegistry:
         self._capabilities[capability.id] = capability
 
     def get(self, capability_id: str) -> Optional[Capability]:
-        return self._capabilities.get(capability_id)
+        if not capability_id:
+            return None
+        if capability_id in self._capabilities:
+            return self._capabilities[capability_id]
+
+        cid = capability_id.lower().replace("-", "_").replace(" ", "_")
+        for k, v in self._capabilities.items():
+            if k.lower().replace("-", "_").replace(" ", "_") == cid:
+                return v
+            if v.name.lower().replace("-", "_").replace(" ", "_") == cid:
+                return v
+        return None
 
     def list_all(self) -> List[Capability]:
         return list(self._capabilities.values())

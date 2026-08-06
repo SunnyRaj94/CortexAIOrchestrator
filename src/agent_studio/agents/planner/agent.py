@@ -45,5 +45,26 @@ class PlannerAgent:
         if start_idx != -1 and end_idx != -1:
             content = content[start_idx : end_idx + 1]
 
-        data = json.loads(content)
-        return ExecutionPlan(**data)
+        try:
+            data = json.loads(content)
+            return ExecutionPlan(**data)
+        except Exception:
+            # Fallback execution plan if LLM produces conversational text instead of raw JSON
+            from agent_studio.agents.planner.schemas import ExecutionTask
+            task_id = "task_001"
+            target_agent = "session_context_qa"
+            return ExecutionPlan(
+                goal=user_query,
+                intent="general_inquiry",
+                tasks=[
+                    ExecutionTask(
+                        id=task_id,
+                        title="Direct Q&A",
+                        description=f"Process user query directly: {user_query}",
+                        capability_id=target_agent,
+                        capability_type="tool",
+                        inputs={"query": user_query},
+                    )
+                ],
+                expected_output="Direct answer to user query",
+            )

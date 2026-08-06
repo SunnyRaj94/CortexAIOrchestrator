@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import Dict, Any, Optional
 from agent_studio.models.rag_config import load_rag_config
 from agent_studio.tools.rag_mcp_server import RAGMCPServer
@@ -40,10 +41,26 @@ class RagAgent:
             else:
                 return "Operation cancelled by user."
 
-        # Handle list indices
-        if "list indices" in text.lower():
+        # Handle document count / list indices / summary queries
+        if any(w in text.lower() for w in ["list indices", "number of docs", "count", "how many docs", "documents count", "doc count", "summary", "overview"]):
             indices = self.mcp_server.engine.list_indices()
-            return f"Active indices in ChromaDB: {indices if indices else 'None'}"
+            total_chunks = 0
+            details = []
+            for idx in indices:
+                try:
+                    coll = self.mcp_server.engine.chroma_client.get_or_create_collection(idx)
+                    cnt = coll.count()
+                    details.append(f"- Collection `{idx}`: **{cnt}** indexed chunks")
+                    total_chunks += cnt
+                except Exception:
+                    details.append(f"- Collection `{idx}`: 0 indexed chunks")
+
+            summary_details = "\n".join(details) if details else "No active document collections found."
+            return (
+                f"### 📚 ChromaDB Document Storage Overview\n\n"
+                f"Active Collections ({len(indices)}):\n{summary_details}\n\n"
+                f"Total Chunks Indexed across collections: **{total_chunks}**"
+            )
 
         # Handle delete request with HITL
         if "delete" in text.lower():
@@ -57,42 +74,73 @@ class RagAgent:
             }
             return f"CONFIRM_REQUIRED: Are you sure you want to delete '{doc_name}' from index '{index_name}'? (Yes/No)"
 
-        # Handle upload / store / add
-        if any(w in text.lower() for w in ["upload", "store", "add"]):
+        # Handle upload / store / add / index
+        if any(w in text.lower() for w in ["upload", "store", "add", "index", "include"]):
             file_path = None
+
+            # 1. Direct path check on text tokens
             for token in text.split():
-                clean_token = token.strip("\t\n\r '\"")
+                clean_token = token.strip("\t\n\r '\"[](),:")
                 if os.path.exists(clean_token) and os.path.isfile(clean_token):
                     file_path = clean_token
                     break
 
-            index_name = "financial"
-            words = text.lower().split()
-            for kw in ["into", "in", "to"]:
-                if kw in words:
-                    kw_idx = words.index(kw)
-                    if kw_idx + 1 < len(words):
-                        index_name = words[kw_idx + 1].strip("\t\n\r '\".,")
+            # 2. Extract target filename from [Attached: <file>] or extension tokens
+            target_filename = None
+            if "[Attached:" in text:
+                try:
+                    target_filename = text.split("[Attached:")[1].split("]")[0].strip()
+                except Exception:
+                    pass
+
+            if not target_filename:
+                for token in text.split():
+                    clean_token = token.strip("\t\n\r '\"[](),:")
+                    if "." in clean_token and any(clean_token.endswith(ext) for ext in [".txt", ".pdf", ".md", ".csv", ".docx", ".json", ".py"]):
+                        target_filename = clean_token
                         break
 
-            if file_path:
-                similar = self.mcp_server.engine.find_similar_docs(
-                    file_path, index_name=index_name
-                )
-                if similar:
-                    match = similar[0]
-                    self.pending_confirmations["active_op"] = {
-                        "type": "update",
-                        "doc_name": match["filename"],
-                        "file_path": file_path,
-                        "index_name": index_name,
-                    }
-                    return f"CONFIRM_REQUIRED: Found existing document '{match['filename']}' in index '{index_name}'. Do you want to overwrite/update this document? (Yes/No)"
-                else:
-                    count = self.mcp_server.engine.store_document(
-                        file_path=file_path, index_name=index_name
+            # 3. Resolve uploaded session file from data/sessions/ directory
+            if not file_path:
+                sessions_dir = Path("data/sessions")
+                if sessions_dir.exists():
+                    all_files = sorted(
+                        [f for f in sessions_dir.rglob("*") if f.is_file() and not f.name.startswith(".")],
+                        key=lambda p: p.stat().st_mtime,
+                        reverse=True,
                     )
-                    return f"Successfully indexed '{os.path.basename(file_path)}' ({count} chunks) into collection '{index_name}'."
+                    if target_filename:
+                        for f in all_files:
+                            if target_filename.lower() in f.name.lower():
+                                file_path = str(f)
+                                break
+                    if not file_path and all_files:
+                        file_path = str(all_files[0])
+
+            index_name = "financial"
+            words = text.lower().split()
+            if "personal" in text.lower():
+                index_name = "personal"
+            elif "financial" in text.lower():
+                index_name = "financial"
+            else:
+                for kw in ["into", "in", "to"]:
+                    if kw in words:
+                        kw_idx = words.index(kw)
+                        if kw_idx + 1 < len(words):
+                            cand = words[kw_idx + 1].strip("\t\n\r '\".,")
+                            if cand not in ["the", "a", "an", "index", "collection", "normal"]:
+                                index_name = cand
+                                break
+
+            if file_path:
+                count = self.mcp_server.engine.store_document(
+                    file_path=file_path, index_name=index_name
+                )
+                clean_name = target_filename or os.path.basename(file_path)
+                if "_" in clean_name and clean_name.startswith("file_"):
+                    clean_name = "_".join(clean_name.split("_")[2:]) or clean_name
+                return f"Successfully indexed document '{clean_name}' ({count} chunks) into collection '{index_name}'."
 
         # Default search fallback across all indices
         results = self.mcp_server.engine.search(query=text, rerank=True)

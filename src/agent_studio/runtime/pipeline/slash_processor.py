@@ -1,7 +1,7 @@
 from typing import Optional
 from agent_studio.runtime.pipeline.base import BaseProcessor
 from agent_studio.runtime.domain.request import ExecutionRequest
-from agent_studio.runtime.domain.plan import ExecutionPlan
+from agent_studio.runtime.domain.plan import ExecutionPlan, StepDefinition
 from agent_studio.core.slash_commands import slash_registry
 
 
@@ -27,6 +27,42 @@ class SlashProcessor(BaseProcessor):
             events_or_text = await cmd.handler(args, context)
         else:
             events_or_text = cmd.handler(args, context)
+
+        # Handle target_agent delegation dict (e.g. /agent or /agents rag_agent <message>)
+        if isinstance(events_or_text, dict) and "target_agent" in events_or_text:
+            target_agent_id = events_or_text["target_agent"]
+            user_message = events_or_text.get("user_message", request.query)
+
+            # Update request query so downstream synthesis uses the actual user query
+            request.query = user_message
+
+            return ExecutionPlan(
+                plan_id=f"plan_agent_{request.run_id}",
+                steps=[
+                    StepDefinition(
+                        step_id=f"task_{target_agent_id}",
+                        tool_name=target_agent_id,
+                        tool_input={"query": user_message},
+                    )
+                ],
+                is_slash_command=False,
+                raw_plan_dict={
+                    "goal": f"Execute query directly via {target_agent_id}",
+                    "intent": user_message,
+                    "tasks": [
+                        {
+                            "id": f"task_{target_agent_id}",
+                            "title": f"Execute {target_agent_id}",
+                            "description": f"Run user query via target agent {target_agent_id}",
+                            "capability_id": target_agent_id,
+                            "capability_type": "agent",
+                            "inputs": {"query": user_message},
+                            "requires_hitl": False,
+                        }
+                    ],
+                    "expected_output": f"Direct output from {target_agent_id}",
+                },
+            )
 
         response_text = ""
         if isinstance(events_or_text, str):

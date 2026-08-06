@@ -3,6 +3,7 @@ import json
 from typing import AsyncGenerator, Optional
 from agent_studio.models.events import EventEnvelope
 
+
 class SSESubscriber:
     def __init__(self):
         self.queue: asyncio.Queue[Optional[EventEnvelope]] = asyncio.Queue()

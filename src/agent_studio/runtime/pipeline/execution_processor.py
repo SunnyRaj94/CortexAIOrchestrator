@@ -59,15 +59,40 @@ class ExecutionProcessor(BaseProcessor):
             async for ev in self.engine.execute_plan(planner_plan, context):
                 event_type = ev.get("event", "engine_event")
                 if event_bus:
+                    status = "running"
+                    payload = dict(ev)
+
+                    if event_type == "hitl_request":
+                        status = "waiting_hitl"
+                        payload["hitl_id"] = ev.get("request_id")
+                    elif event_type in ("capability_started", "tool_started"):
+                        status = "running"
+                        payload["name"] = ev.get("capability") or ev.get("name")
+                        payload["tool_name"] = payload.get("name")
+                    elif event_type in (
+                        "capability_finished",
+                        "capability_completed",
+                        "tool_finished",
+                        "tool_completed",
+                    ):
+                        status = "completed"
+                        payload["output"] = ev.get("result")
+                    elif event_type in ("task_failed", "capability_failed"):
+                        status = "error"
+
                     await event_bus.publish(
                         EventEnvelope(
-                            event_id=f"evt_{uuid.uuid4().hex[:8]}",
+                            event_id=(
+                                ev.get("request_id")
+                                if event_type == "hitl_request"
+                                else f"evt_{uuid.uuid4().hex[:8]}"
+                            ),
                             event_type=event_type,
                             session_id=request.session_id,
                             conversation_id=request.conversation_id,
                             run_id=request.run_id,
-                            status="running",
-                            payload=ev,
+                            status=status,
+                            payload=payload,
                         )
                     )
                 if event_type in ("capability_finished", "capability_completed"):

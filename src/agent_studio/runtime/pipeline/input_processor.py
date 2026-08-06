@@ -67,6 +67,23 @@ class InputProcessor(BaseProcessor):
             context_block = "\n\n".join(file_contexts)
             final_query = f"{user_text}\n\n[Uploaded Files Context]:\n{context_block}"
 
+        # Persist user message event into session database
+        if user_text and hasattr(self.session_manager, "add_event"):
+            from agent_studio.models.events import EventEnvelope
+            import uuid
+            evt = EventEnvelope(
+                event_id=f"evt_{uuid.uuid4().hex[:8]}",
+                event_type="user_message",
+                session_id=conversation_id,
+                conversation_id=conversation_id,
+                run_id=run_id,
+                status="completed",
+                payload={"role": "user", "content": user_text},
+            )
+            res = self.session_manager.add_event(conversation_id, evt)
+            if hasattr(res, "__await__"):
+                await res
+
         return ExecutionRequest(
             conversation_id=conversation_id,
             session_id=session_id,

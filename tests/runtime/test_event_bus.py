@@ -6,6 +6,7 @@ from agent_studio.models.events import EventEnvelope
 from agent_studio.runtime.events.bus import EventBus
 from agent_studio.runtime.events.subscribers.sse_subscriber import SSESubscriber
 
+
 @pytest.mark.asyncio
 async def test_event_bus_and_sse_subscriber():
     bus = EventBus()
@@ -19,11 +20,11 @@ async def test_event_bus_and_sse_subscriber():
         conversation_id="conv_1",
         run_id="run_1",
         status="running",
-        payload={"agent_name": "Test"}
+        payload={"agent_name": "Test"},
     )
 
     await bus.publish(envelope)
-    
+
     # Read stream queue
     item = await asyncio.wait_for(sse_sub.get_event_stream().__anext__(), timeout=1.0)
     assert item.startswith("data: ")

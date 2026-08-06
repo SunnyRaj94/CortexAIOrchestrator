@@ -1,11 +1,13 @@
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
 
+
 @dataclass
 class StepDefinition:
     step_id: str
     tool_name: str
     tool_input: Dict[str, Any] = field(default_factory=dict)
+
 
 @dataclass
 class ExecutionPlan:

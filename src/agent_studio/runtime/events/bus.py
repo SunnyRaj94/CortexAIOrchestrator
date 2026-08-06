@@ -4,6 +4,7 @@ from agent_studio.core.logging import logger
 
 EventHandler = Callable[[EventEnvelope], Awaitable[None]]
 
+
 class EventBus:
     def __init__(self):
         self._subscribers: List[EventHandler] = []
@@ -17,4 +18,6 @@ class EventBus:
             try:
                 await subscriber(envelope)
             except Exception as e:
-                logger.error(f"[EventBus] Error in subscriber {subscriber}: {e}", exc_info=True)
+                logger.error(
+                    f"[EventBus] Error in subscriber {subscriber}: {e}", exc_info=True
+                )

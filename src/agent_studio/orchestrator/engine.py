@@ -7,6 +7,11 @@ from agent_studio.core.hitl import hitl_manager
 
 class ExecutionEngine:
     def __init__(self):
+        from agent_studio.tools import register_all_builtins
+        from agent_studio.agents import register_all_agents
+
+        register_all_builtins()
+        register_all_agents()
         self.registry = capability_registry
 
     async def execute_plan(

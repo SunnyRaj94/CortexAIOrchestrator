@@ -16,6 +16,14 @@ from agent_studio.core.logging import logger
 class AgentRuntime:
     def __init__(self, agent_config: Dict[str, Any]):
         self.agent_config = agent_config
+
+        # Auto-register capabilities
+        from agent_studio.tools import register_all_builtins
+        from agent_studio.agents import register_all_agents
+
+        register_all_builtins()
+        register_all_agents()
+
         self.input_processor = InputProcessor()
         self.slash_processor = SlashProcessor()
         self.planner_processor = PlannerProcessor()
@@ -25,7 +33,7 @@ class AgentRuntime:
     async def run_stream(
         self, conversation_id: str, user_input: Optional[Union[str, Dict[str, Any]]] = None
     ) -> AsyncGenerator[str, None]:
-        session_id = f"ses_{uuid.uuid4().hex[:8]}"
+        session_id = conversation_id
         run_id = f"run_{uuid.uuid4().hex[:8]}"
 
         event_bus = EventBus()
@@ -34,6 +42,11 @@ class AgentRuntime:
 
         event_bus.subscribe(sse_subscriber.handle_event)
         event_bus.subscribe(sqlite_subscriber.handle_event)
+
+        # Initialize session in DB so list_conversations finds it
+        await sqlite_subscriber.session_manager.create_session(
+            session_id, {"agent_name": self.agent_config.get("agent", {}).get("name", "GlobalPlannerAgent")}
+        )
 
         user_msg_queue = session_queue_manager.get_queue(conversation_id)
         if user_input:
@@ -84,6 +97,10 @@ class AgentRuntime:
                         plan = await self.planner_processor.process(
                             req, event_bus=event_bus
                         )
+                        result = await self.execution_processor.process(
+                            req, plan=plan, event_bus=event_bus
+                        )
+                    elif not plan.is_slash_command:
                         result = await self.execution_processor.process(
                             req, plan=plan, event_bus=event_bus
                         )
