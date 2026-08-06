@@ -17,7 +17,7 @@ class FileParserService:
         text_content = ""
 
         try:
-            if ext in [".txt", ".md", ".json", ".py"]:
+            if ext in [".txt", ".log", ".md", ".json", ".py", ".js", ".ts", ".yml", ".yaml", ".xml", ".html", ".sh"]:
                 text_content = file_path.read_text(encoding="utf-8", errors="ignore")
             elif ext == ".csv":
                 try:
